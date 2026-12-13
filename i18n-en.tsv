@@ -1,0 +1,856 @@
+# English for the interface. One entry per line: Chinese<TAB>English. Lines that are # or start with "# " are notes.
+# The Chinese is a "run" of fixed text exactly as it stands in the source (see i18n.js), including
+# a trailing $ where ${...} follows it. The English must not contain ' " ` < > { } (it lands
+# inside scripts and attributes): use ’ for apostrophes. Write a space at either end as ␣, and
+# English that is nothing at all (the run is dropped) as ∅.
+# Check after changes:  bun scripts/i18n-check.mjs
+#
+# ---------------------------------------------------------------- server: engine, errors
+cookie 文件(数据夹的 cookies.txt)	cookie file (cookies.txt in the data folder)
+(未找到)	␣(not found)
+Edge(通常读不到)	Edge (usually unreadable)
+Chrome(通常读不到)	Chrome (usually unreadable)
+不用登录	Without signing in
+找不到 Whisper(bin\\whisper-gpu 或 bin\\whisper-cpu 里要有 whisper-cli.exe),无法转写。到「设置」里的安装页下载。	Whisper not found (bin\\whisper-gpu or bin\\whisper-cpu needs whisper-cli.exe), so nothing can be transcribed. Download it on the setup page (see Settings).
+这台电脑有 NVIDIA 显卡,但 Whisper 只能用处理器,转写会很慢。到「设置」里的安装页下载显卡版。	This PC has an NVIDIA graphics card, but Whisper can’t use it yet, so transcribing will be slow. Get the graphics-card version on the setup page (see Settings).
+模型文件夹里没有模型(	No models in the models folder (
+)。到「设置」里的安装页下载,或在 config.json 设 modelsDir。	). Download one on the setup page (see Settings), or set modelsDir in config.json.
+找不到 large-v3 模型(其他模型仍可用)。	The large-v3 model was not found (other models still work).
+缺少 ffmpeg/ffprobe,下载的音频无法转换给 Whisper。	ffmpeg/ffprobe is missing, so downloaded audio can’t be converted for Whisper.
+bin\\ 里缺少 yt-dlp.exe。	yt-dlp.exe is missing from bin\\.
+缺少解 YouTube 验证用的程序(bun.exe 或 deno.exe),YouTube 下载多半会失败。	The program that answers YouTube’s check (bun.exe or deno.exe) is missing; YouTube downloads will probably fail.
+服务重启时被中断,点重试即可。	Interrupted when Linecue restarted. Click Retry.
+YouTube 暂时限制了这台电脑的下载(HTTP 429)。等 30–60 分钟再重试,一直重试会延长封锁。带上登录 cookies 能大大减少这种情况。	YouTube is limiting downloads from this PC for now (HTTP 429). Wait 30–60 minutes before retrying; retrying again and again makes the block last longer. Signing in (cookies) makes this much rarer.
+YouTube 要求“确认你不是机器人”。把登录来源改成已登录 YouTube 的选项(推荐「	YouTube asks to confirm you’re not a bot. Set the YouTube sign-in to one that is signed in to YouTube (recommended:␣
+」)后重试。	), then retry.
+Windows 的加密保护让程序读不到 Edge/Chrome 的登录,这个改设置也没用。请把登录来源改成「	Windows encryption keeps programs from reading your Edge/Chrome sign-in, and no setting changes that. Set the YouTube sign-in to␣
+」(或 Firefox、cookie 文件)。	␣(or Firefox, or a cookie file).
+读不到这个浏览器的登录资料:可能浏览器正开着,或被 Windows 加密挡住。请改用「	Can’t read this browser’s sign-in: the browser may be open, or Windows encryption blocks it. Use␣
+」或 cookie 文件。	␣or a cookie file instead.
+找不到解 YouTube 验证用的程序。请确认 bin\\ 里有 bun.exe 或 deno.exe。	The program that answers YouTube’s check was not found. Make sure bin\\ has bun.exe or deno.exe.
+解不开 YouTube 的验证,通常是 yt-dlp 太旧。在「设置」里点「更新 yt-dlp」,再重试。	Couldn’t solve YouTube’s check; usually yt-dlp is too old. Click Update yt-dlp in Settings, then retry.
+这个视频不公开(私人、会员专属或地区限制),无法下载。	This video isn’t public (private, members-only or region-locked), so it can’t be downloaded.
+用处理器转写时内存不够。关掉一些程序,或换小一点的模型(distil-large-v3 约省一半)。正常应该用显卡,日志里写着为什么没有用上。	Not enough memory to transcribe on the processor. Close some programs or pick a smaller model (distil-large-v3 needs about half). It should normally use the graphics card; the log shows why it did not.
+显卡内存不够。关掉其他占用显卡的程序后重试,或换小一点的模型。	Not enough graphics memory. Close other programs that use the graphics card and retry, or pick a smaller model.
+用显卡的 Whisper 启动失败,通常是少了 NVIDIA 的 CUDA 运行库。在运行 Linecue 的电脑上运行 yt-srt.bat setup。	Whisper could not start on the graphics card, usually because NVIDIA’s CUDA libraries are missing. On the PC running Linecue, run yt-srt.bat setup.
+找不到这个文件:	File not found:␣
+缺少$	Missing $
+路径	␣path
+路径不合法	: invalid path
+必须是完整路径(从盘符开始):$	␣must be a full path (starting with a drive letter): $
+不在允许的文件夹内:$	␣is not inside an allowed folder: $
+。允许的根目录:$	. Allowed roots: $
+实际指向允许范围外:$	␣actually points outside the allowed folders: $
+完成	done
+失败	failed
+处理中	working
+排队中	queued
+已取消	cancelled
+下载音频	downloading audio
+转写中	transcribing
+抓官方字幕	fetching YouTube subtitles
+转换音频	converting audio
+找不到模型 $	Model not found: $
+。可用:$	. Available: $
+、	,␣
+找不到这个任务:	No such job:␣
+同名文件太多:	Too many files with this name:␣
+这不是网址:	Not a URL:␣
+已排入队列(第 $	Queued (position $
+位)。用 job_status 查进度。	). Use job_status to follow it.
+影音文件	media file
+这不是文件:	Not a file:␣
+已排入队列$	Queued$
+(只转写开头 $	␣(only the first $
+秒)	␣s)
+。用 job_status 查进度。	. Use job_status to follow it.
+已完成,可用 export_job 导出输出包。	Done. Use export_job to get the output package.
+任务失败:	Job failed:␣
+原因见 log_tail	see log_tail for why
+进行中,稍后再查。	Still running; check again later.
+共 $	$
+个任务,列出 $	␣jobs in all, listing $
+个。	.
+任务还没完成($	The job isn’t finished yet ($
+目标文件夹	destination folder
+这个任务没有可导出的文件	This job has no files to export
+已写入 $	Wrote $
+个文件$	␣files$
+(有同名文件,已加后缀,没有覆盖)	␣(some names existed, so a suffix was added; nothing was overwritten)
+。	.
+字幕	subtitles
+找不到字幕:	Subtitles not found:␣
+这个文件读不到字幕:	No subtitles could be read from this file:␣
+review.json 不是合法 JSON:	review.json is not valid JSON:␣
+找不到 review.json:	review.json not found:␣
+影音	media
+找不到影音:	Media not found:␣
+审阅会话已建立:$	Review session created: $
+条待确认$	␣items to check$
+,没找到影音(只能看文字)	; no media found (text only)
+。在浏览器打开 editor_url;保存后用 get_decisions 取结果。	. Open editor_url in a browser; after Save, get the result with get_decisions.
+找不到这个审阅会话:	No such review session:␣
+已取到确认结果。	Got the answers.
+还没有保存过确认结果(编辑器里点「保存」后才会出现)。	No answers saved yet (they appear after Save in the editor).
+已是最新版($	Already the latest version ($
+)。	).
+已从 $	Updated from $
+更新到 $	␣to $
+),空闲时自动进行。	); it happens automatically when idle.
+需要正确的 Authorization: Bearer 密钥	A valid Authorization: Bearer key is required
+这个审阅会话不存在或已失效	This review session doesn’t exist or has expired
+#
+# ---------------------------------------------------------------- server: main page
+显卡加速	Using the graphics card
+没有用显卡(较慢)	Without a graphics card (slower)
+视频和录音 → 字幕	Video and audio → subtitles
+贴上 YouTube 链接…	Paste a YouTube link…
+开始转写	Transcribe
+模型	Model
+语言	Language
+自动识别	Detect
+中文	Chinese
+英文	English
+马来文	Malay
+日文	Japanese
+韩文	Korean
+YouTube 登录来源	YouTube sign-in
+登录来源用来通过 YouTube 的“确认你不是机器人”检查。选一个已登录 YouTube 的来源,第一项是推荐。这三项会记在这台设备上。	YouTube sometimes asks to confirm that you are not a bot. Choosing where you are signed in to YouTube gets you past that; the first choice is recommended. These three settings are remembered on this device.
+精确的逐字时间(较慢;拆开长字幕、重新对时间时更准)	Precise word timing (slower; helps when splitting long subtitles or fixing their timing)
+视频有官方字幕时直接用(秒出,不跑 Whisper,也没有复查数据)	Use the video’s own subtitles if it has them (instant; no Whisper and no review data)
+进阶:把握度 / 校对后的字幕 / 常见错字表(可不填)	Advanced: how sure Whisper must be / your corrected subtitles / common corrections (optional)
+实词:把握低于多少就列出(默认 0.50)	Main words: list when Whisper is less sure than this (0 to 1; usual 0.50)
+虚词(的、了、是…):把握低于多少就列出(默认 0.20)	Small Chinese words (de, le, shi…): list when less sure than this (usual 0.20)
+校对后的字幕 .srt(复查清单会用它的编号)	Your corrected subtitles .srt (the review uses their numbers)
+常见错字表 .txt(每行 错误=&gt;正确)	Common corrections .txt (one per line: wrong=&gt;right)
+只会新增到这个任务的文件夹里,不改动任何已有字幕。转写完成后也可以在复查页再补。	These are kept with this job; none of your own files are changed. You can also add them later on the review page.
+载入中…	Loading…
+这个模型不支持	not available with this model
+这个视频已经转写过:	This video was already transcribed:␣
+打开复查	open the review
+。再点一次会重新转写。	. Click again to transcribe it again.
+这个视频正在处理中。	This video is being processed.
+这看起来不是链接,请贴完整的 YouTube 网址。	That doesn’t look like a link. Paste the full YouTube URL.
+提交中…	Sending…
+无法开始这个任务	Couldn’t start this job
+删除这个任务和它的字幕文件?\\n\\n	Delete this job and its subtitle files?\\n\\n
+清除所有已结束的任务(包括已完成的字幕和复查记录)?	Clear all finished jobs (including finished subtitles and review records)?
+秒	s
+分	min
+分钟前	␣min ago
+小时前	␣h ago
+天前	␣d ago
+刚刚	just now
+月	/
+日	∅
+YouTube 官方字幕	YouTube subtitles
+抓取官方字幕	fetching YouTube subtitles
+低把握词 ·	unsure words ·
+常见错字 ·	common mistakes ·
+空隙	gaps
+复查进度	review progress
+✓ 已对上校对后的字幕(	✓ matched to your corrected subtitles (
+条)	␣entries)
+还没有校对后的字幕	no corrected subtitles yet
+干净版 .srt	clean .srt
+标记版 .srt	marked .srt
+在浏览器中查看	view in the browser
+打开 YouTube 原视频	open the YouTube video
+重新转写	transcribe again
+删除	Delete
+更多 ▾	More ▾
+取消	Cancel
+↓ 下载包	↓ Package
+复查	Review
+编辑	Edit
+↓ 下载 .srt	↓ .srt
+↻ 重试	↻ Retry
+收起日志	hide log
+查看日志	show log
+视频	video
+用时	took
+已用	running for
+队列第	queue position
+位	∅
+同一视频另有	∅
+次较早的失败记录已收起	␣earlier failed attempts at the same video are hidden
+还没有任务。贴上一个 YouTube 链接开始吧。	No jobs yet. Paste a YouTube link to start.
+任务	Jobs
+清除已结束(	Clear finished (
+还有任务在跑。\\n\\n确定 = 立即重启并中断它\\n取消 = 等它跑完后自动重启	A job is still running.\\n\\nOK = restart now and interrupt it\\nCancel = restart by itself when it finishes
+当前任务跑完后会自动重启。	It will restart by itself when the current job finishes.
+正在重启…	Restarting…
+服务没有回来。在运行 Linecue 的电脑上运行:yt-srt.bat logs	Linecue did not come back. On the PC running it, run: yt-srt.bat logs
+等待重启(	Waiting to restart (
+⚠ 运行环境有问题:	⚠ Problems with the setup:␣
+待审阅	To review
+份有待确认 · 共	␣with items to check ·␣
+份	␣in all
+(字幕不存在)	(subtitles missing)
+待确认	to check
+✓ 全部已确认	✓ all checked
+· 已确认	· checked
+审阅	Review
+打不开这份审阅:	Can’t open this review:␣
+低把握	unsure
+#
+# ---------------------------------------------------------------- editor
+已撤销	Undone
+已重做	Redone
+这个文件里没有读到字幕	No subtitles found in this file
+条	␣entries
+段无法解析,已略过)	␣blocks could not be read and were skipped)
+读不了这个 JSON:	Can’t read this JSON:␣
+这不是审阅清单(review.json):	This is not a review list (review.json):␣
+不支持这个文件:	Unsupported file:␣
+发现	Found␣
+未保存的修改(	␣unsaved changes (
+,审阅标记	, review marks␣
+恢复	Restore
+丢弃	Discard
+已恢复草稿	Draft restored
+找不到这条对应的字幕	No subtitle entry matches this item
+在 #	Couldn’t find␣
+里找不到「	␣the text ‘
+」,请直接改字	’ in this entry; edit the text directly
+:已换成「	: replaced with ‘
+(删除)	(deleted)
+」,Ctrl+Z 可撤销	’; Ctrl+Z undoes it
+先在备注里写怎么改	Write the change in the note first
+还没有影音	No media yet
+慢放 0.75×	Slow 0.75×
+恢复 1×	Normal 1×
+在编辑器里直接改字;text 为该条全文	Text edited directly in the editor; text is the whole entry
+⚑ 待确认	⚑ To check
+采纳	Accepted
+· 备注	· noted
+· 跳过	· skipped
+· 共	·␣
+条 ·	␣entries ·
+收起 ▴	Collapse ▴
+展开 ▾	Expand ▾
+全部	All
+备注	Noted
+跳过	Skipped
+已处理	Done
+选择	choose
+请听	listen
+确认	confirm
+提示	note
+(删掉这段)	(remove this part)
+★推荐	★recommended
+· 找不到条目	· entry not found
+✓ 采纳	✓ Accept
+✎ 备注	✎ Note
+✕ 跳过	✕ Skip
+现有:	Now:␣
+(已删)	(deleted)
+听完直接在这条里改字点 ✓ 采纳;或写备注说怎么改	After listening, edit the text in this entry and click ✓ Accept, or write a note saying how to change it
+▶ 播放区间	▶ Play the range
+照现在的字(或所选候选)定下	Keep the current text (or the chosen candidate)
+不照现在的字,按备注改(写了备注就自动算)	Don’t keep the current text; change it as the note says (writing a note selects this)
+不改	Leave it
+备注(可不填)	Note (optional)
+备注:写了就算「备注」,按你写的改	Note: writing one marks this as Noted, to be changed as you wrote
+这个筛选下没有项目	No items under this filter
+这个 review.json 里没有 items	This review.json has no items
+还没有影音(review.json 建议:	No media yet (review.json suggests:␣
+载入审阅清单:	Review list loaded:␣
+条,待确认	␣items, to check␣
+调时间 / 拆分合并 ▸	Timing / split and merge ▸
+收起调时间 ▴	Hide timing ▴
+Enter 换行 · Ctrl+Enter 或点外面保存 · Esc 取消	Enter new line · Ctrl+Enter or click outside to save · Esc cancel
+(空)	(empty)
+没有符合条件的条目	No matching entries
+点选一条字幕来调整时间	Click an entry to adjust its timing
+未保存	unsaved
+浏览器播放不了这个文件(格式不支持)。可试试转成 mp4/mp3。	The browser can’t play this file (unsupported format). Try converting it to mp4/mp3.
+开始时间不能晚于结束	The start can’t be after the end
+结束时间不能早于开始	The end can’t be before the start
+已在	Split at␣
+拆成两条,请检查断句	␣into two entries; check where the line breaks
+，	,␣
+已与下一条合并	Merged with the next entry
+这两条之间没有空隙可插入	There is no gap between these two entries to insert into
+请输入要整体移动的秒数,例如 -0.5	Seconds to shift everything by, e.g. -0.5
+移动后第一条会早于 0 秒	After the shift the first entry would start before 0 s
+全部字幕已	All subtitles shifted␣
+延后	later by␣
+提前	earlier by␣
+已另存为	Saved as␣
++ 确认结果文件	+ answers file
+保存失败,请检查网络	Save failed; check the network
+已保存	Saved
+已写回字幕所在文件夹:	Written to the subtitles’ folder:␣
+和	␣and␣
+已存回任务	Saved to the job
+(上一版已备份)	(previous version backed up)
+已存为这个任务的校对后的字幕	Saved as this job’s corrected subtitles
+载入审阅会话失败	Failed to load the review session
+载入的是上次保存的	Loaded the last saved␣
+载入	Loaded␣
+· 审阅清单	· review list␣
+· 没找到影音,可把视频拖进来	· no media found; drag the video in
+载入任务失败	Failed to load the job
+任务音频(可拖入原视频换成画面)	job audio (drag in the original video to see the picture)
+载入的是这个任务的校对后的字幕	Loaded this job’s corrected subtitles
+载入的是原始转写字幕(还没有校对过)	Loaded the transcription as it was made (not corrected yet)
+审阅 ·	Review ·
+字幕编辑器	Subtitle editor
+— 字幕编辑	— subtitle editor
+♪ 仅音频	♪ audio only
+这个文件不连任何服务器:字幕、视频和审阅清单都只在这个浏览器里读,存档是下载新文件	This file talks to no server: subtitles, video and review lists are read only in this browser, and saving downloads new files
+离线版	offline
+未载入视频/音频	no video/audio loaded
+未载入字幕	no subtitles loaded
+打开文件…	Open files…
+存回任务	Save to job
+保存(写回字幕文件夹)	Save (to the subtitles’ folder)
+↓ 另存 .srt	↓ Save .srt as
+空格	Space
+播放速度	Playback speed
+快捷键	Shortcuts
+▶ 播放这一条	▶ Play this entry
+开始	Start
+设为当前	set to now
+结束	End
+在播放位置(或编辑光标处)拆开	Split at the playback position (or the text cursor)
+✂ 拆分	✂ Split
+⇣ 与下一条合并	⇣ Merge with next
+＋ 在后面插入	+ Insert after
+↶ 撤销	↶ Undo
+↷ 重做	↷ Redo
+全部字幕整体移动	Shift all subtitles
+应用	Apply
+播放/暂停 ·	play/pause ·
+±2 秒(Shift ±0.5) ·	±2 s (Shift ±0.5) ·
+上下条 ·	prev/next entry ·
+改字 ·	edit text ·
+设开始/结束 ·	set start/end ·
+播这一条 ·	play entry ·
+0.75× 慢放 ·	0.75× slow ·
+下/上一个待确认 ·	next/prev item ·
+播放区间 ·	play range ·
+选候选 ·	pick candidate ·
+撤销 ·	undo ·
+另存	save as
+拖动调整高低,双击还原	Drag to resize; double-click to reset
+字幕全文	All subtitles
+只看有问题的	Only problems
+跟随播放	Follow playback
+把视频(或音频)和 .srt 拖到这里	Drop the video (or audio) and the .srt here
+视频只在你的浏览器里播放,不会上传。支持 mp4 / webm / mp3 / m4a / wav 等浏览器能播的格式。	The video plays only in your browser and is never uploaded. Any format the browser plays works: mp4 / webm / mp3 / m4a / wav and so on.
+还没有视频/音频	No video/audio yet
+还没有字幕	No subtitles yet
+选择文件…	Choose files…
+#
+# ---------------------------------------------------------------- subtitle rules (lint)
+开始时间与原始转写不同(手动调过时间)	start differs from the raw transcript (retimed by hand)
+结束时间与原始转写不同(手动调过时间)	end differs from the raw transcript (retimed by hand)
+与上一条重叠 $1 毫秒	overlaps the previous entry by $1 ms
+与上一条间隔仅 $1 毫秒(	only $1 ms after the previous entry (
+这条之后 $1 秒无字幕,可能漏话	$1 s with no subtitles after this; speech may be missing
+超过 2 行	more than 2 lines
+「－」对话必须正好两行,且两行都以全角「－」开头	dash dialogue (－) must be exactly 2 lines, both starting with a full-width －
+行首是半角 -(应改全角「－」)	line starts with a half-width - (use the full-width －)
+只有应声词(嗯),可以考虑删掉	only a filler word (嗯); consider removing it
+行宽 $1	line width $1
+共 $1 个字符,超过 $2,两行放不下	$1 characters, more than $2: too long for two lines
+行首或行尾有空格	space at the start or end of a line
+行首是标点	line starts with punctuation
+括号前有空格	space before a bracket
+只显示 $1 秒(	shown for only $1 s (
+$2 秒)	$2 s)
+简短应答 $1 秒(豁免)	short reply, $1 s (allowed)
+中文里用了半角标点	half-width punctuation in Chinese text
+用了双引号或直引号(建议用 ‘ ’)	double or straight quotes (‘ ’ suggested)
+用了直单引号	straight single quote
+句末是逗号	ends with a comma
+字幕里有句号	contains a full stop
+英文词被拆到两行	an English word is split across two lines
+重复短语:$1	repeated phrase: $1
+常见错字:$1 → $2	common mistake: $1 → $2
+#$1 的文字包含在 #$2 里(疑似重复残句)	#$1’s text is inside #$2 (probably a repeated fragment)
+编号不连续	numbering is not continuous
+#
+# ---------------------------------------------------------------- review page and package text
+[当前:已变动]	[current: changed]
+[当前#	[current #
+[当前#$	[current #$
+:该词已不在]	: word no longer there]
+低把握虚词	Unsure small word
+低把握实词	Unsure word
+「	‘
+」	’
+「$	‘$
+」$	’$
+」 p=	’ p=
+听一下:有无多字/漏字	listen: anything extra or missing?
+听该词,必要时改字	listen to the word; fix it if needed
+仍是错误写法]	␣still has the wrong form]
+已不含该写法]	␣no longer has that form]
+常见错字	Common mistake
+已修正,可略过	fixed; can skip
+按错字表应为「	your list says it should be ‘
+仍含]	␣still has it]
+仍含] $	␣still has it] $
+间隙过短	Gap too short
+之间无字幕	␣no subtitles in between
+秒(前一条起于	␣s (previous entry starts at␣
+间隔仅	gap only␣
+毫秒	␣ms
+听这一段,看有无漏话	listen to this part for missing speech
+拉开或合并时间轴	spread out or merge the timings
+字幕规范	Subtitle check
+必须修改	must fix
+建议查看	worth checking
+Linecue 低把握报告	Linecue: words to check
+阈值:实词	Listed below: main words␣
+,虚词	, small words␣
+(按「词」聚合,词的把握度 = 其中最低的 token)	␣(grouped by word; a word’s confidence = its lowest token)
+校对后的字幕:$	Corrected subtitles: $
+已提供($	given ($
+条)——编号为校对后的字幕编号	␣entries); the numbers are theirs
+未提供——编号为原始转写编号	not given; the numbers are the transcription’s
+常见错字表:$	Common corrections: $
+说明:置信度来自同一次转写(.srt 与 .whisper.json 同源),不是独立的第二遍结果;模型「很确定」的错字它抓不到,见 B 节。	Note: confidence comes from the same transcription (.srt and .whisper.json have one source); it is not an independent second pass, so it misses errors the model is sure about. See section B.
+===== A. 低把握字词(按概率从低到高,共 $	===== A. Unsure words (lowest probability first, $
+条)=====	␣entries) =====
+(虚词)	␣(small word)
+===== B. 常见错字(不依赖置信度,共 $	===== B. Common mistakes, from your list ($
+处)=====	␣places) =====
+(未提供常见错字表)	(no list of common corrections given)
+===== C. 空隙与过短间隔($	===== C. Gaps and short spacing ($
+按校对后的字幕	by the corrected subtitles
+按原始转写	by the raw transcript
+空隙 $	gap $
+间隔仅 $	spacing only $
+;前一条起于 $	; previous entry starts at $
+(无)	(none)
+===== D. 字幕规范 =====	===== D. Subtitle check =====
+—— 明细见 .lint.txt	␣— details in .lint.txt
+该听的时间点(按时间排序,共 $	Points to listen to (in time order, $
+实词	main words
+虚词	small words
+;格式:时间码 | 类型 | 内容 | 建议	; format: timecode | type | content | suggestion
+分 $	␣min $
+标题:    $	Title:    $
+来源:    $	Source:   $
+(只取开头 $	␣(first $
+视频 ID: $	Video ID: $
+语言:    $	Language: $
+模型:    $	Model:    $
+引擎:    $	Engine:   $
+whisper.cpp 版本: $	whisper.cpp version: $
+未知(该程序不报告版本号)	unknown (the program doesn’t report its version)
+;程序文件日期 $	; program file date $
+程序路径: $	Program path: $
+(未记录)	(not recorded)
+未记录	not recorded
+是$	yes$
+否(CPU)	no (CPU)
+音频时长: $	Audio length: $
+转写用时: $	Transcription time: $
+(不含下载;含载入模型)	␣(without download; with model loading)
+DTW 逐字对齐: $	Precise word timing (DTW): $
+是(预设 $	yes (preset $
+,关闭 flash attention)$	, flash attention off)$
+个 token 有 t_dtw	␣tokens have t_dtw
+已勾选,但此模型没有 DTW 预设,未使用	chosen, but this model does not support it, so not used
+否(.whisper.json 里 t_dtw 为 -1)	no (t_dtw is -1 in .whisper.json)
+任务总用时: $	Total job time: $
+完成时间: $	Finished at: $
+低把握阈值: 实词	Listed as unsure below: main words␣
+;虚词表: $	; small words: $
+校对后的字幕: $	Corrected subtitles: $
+条),报告里的编号为校对后的字幕编号	␣entries); the numbers in the report are theirs
+未提供,报告里的编号为原始转写编号	not given; the numbers in the report are the transcription’s
+常见错字表: $	Common corrections: $
+条$	␣entries$
+(来源:$	␣(from: $
+本任务上传	uploaded for this job
+默认错字表	default list
+重要:.whisper.json 与 .srt 是同一次转写的产物,置信度来自同一次解码,	Important: .whisper.json and .srt come from the same transcription, and the confidence from the same decoding;
+不是独立的第二遍结果;模型「很确定」的错字(如常见错字)置信度抓不到,所以另外按常见错字表查一遍。	it is not an independent second pass. Mistakes the model is sure about don’t show up in it, hence the separate check against your list of common corrections.
+文件说明(文件名前缀 = $	Files (name prefix = $
+.srt           干净字幕(原始转写,无标记)	.srt           clean subtitles (raw transcript, no marks)
+.marked.srt    同一份字幕,低把握词用 $	.marked.srt    the same subtitles, unsure words wrapped in $
+括起;校订完用复查页的「清除标记」	; after checking, use Clear marks on the review page
+.txt           纯文本,一条字幕一行	.txt           plain text, one entry per line
+.lowconf.txt   A 低把握词 · B 常见错字 · C 空隙 · D 字幕规范汇总	.lowconf.txt   A words it was unsure of · B common mistakes · C gaps · D subtitle check, summary
+.listen.txt    以上合并、按时间排序的「该听的时间点」$	.listen.txt    all of the above as points to listen to, in time order$
+(含字幕规范问题)	␣(with the subtitle check)
+(未提供校对后的字幕,不含字幕规范问题)	␣(no corrected subtitles given, so without the subtitle check)
+校对后的字幕	corrected subtitles
+原始转写 .srt	the transcription .srt
+.whisper.json  whisper.cpp 完整 JSON(每个 token 的概率)	.whisper.json  whisper.cpp’s full JSON (each token’s probability)
+已提供	given
+未提供校对后的字幕 · 编号是原始转写的编号	no corrected subtitles given · the numbers are the transcription’s
+常见错字表	Common corrections
+本任务	this job
+默认	default
+实词 &lt;	main words &lt;
+· 虚词 &lt;	· small words &lt;
+Whisper 置信度	Whisper confidence
+播放这一段(前后各多 1.5 秒)	Play this part (with 1.5 s either side)
+从这里开始连续播放	Play on from here
+忽略(没问题)	Ignore (it’s fine)
+这一类已全部处理 🎉	Everything in this group is done 🎉
+half-width - at line start (use 全角 －)	half-width - at line start (use the full-width －)
+这一类没有条目。	Nothing in this group.
+已设为此任务的默认把握度	This is now the default for this job
+无法载入数据。	Couldn’t load the data.
+现用:	In use:␣
+(待应用)	(not applied yet)
+保存失败	Save failed
+已应用	Applied
+已清除标记,另存为	Marks cleared, saved as␣
+没有保留音频,无法在这里试听;请按时间码到原视频里听。	No audio was kept, so you can’t listen here; use the timecodes in the original video.
+设为此任务默认	Make this job’s default
+隐藏已处理	Hide done
+键盘快捷键	Keyboard shortcuts
+上下 ·	up/down ·
+播放 ·	play ·
+已处理 ·	done ·
+忽略	ignore
+在浏览器中查看 .srt	View the .srt in the browser
+在字幕编辑器中打开	Open in the subtitle editor
+总清单	Everything
+低把握词	Unsure words
+空隙/间隔	Gaps/spacing
+补充文件:校对后的字幕 / 常见错字表	Add: your corrected subtitles / common corrections
+校对后的字幕(.srt)	Your corrected subtitles (.srt)
+:上传后,所有条目会按	: once uploaded, every item is mapped by its␣
+开始时间	start time
+映射到当前编号和当前文字;映射不到的标「已变动」。	␣to the current numbers and text; items that can’t be mapped are marked changed.
+移除校对后的字幕	Remove the corrected subtitles
+:每行	: one per line,␣
+错误=&gt;正确	wrong=&gt;right
+开头为注释。	␣starts a comment.
+同时设为所有任务的默认常见错字表	Also make it the default list for all jobs
+只保存到这个任务里,不会改动任何已有的字幕文件。	Kept with this job only; none of your own files are changed.
+清除标记	Clear marks
+选择带 ‹‹ ›› 标记的 .srt,一键去掉标记并另存(在你自己的浏览器里完成,不上传)。	Pick a .srt with ‹‹ ›› marks to remove them and save a copy (done in your own browser, nothing uploaded).
+#
+· 每行最多 26 字	· at most 26 per line
+条 | 必须修改 $	␣entries | must fix $
+| 建议查看 $	| worth checking $
+| 提示 $	| notes $
+程序文件夹	program folder
+.lint.txt      字幕规范检查:$	.lint.txt      subtitle check of $
+(ERR = 必须修改,WARN = 建议查看)	␣(ERR = must fix, WARN = worth checking)
+· 建议查看	· worth checking
+在见=	recieve=
+再见	receive
+我的 Tailscale 设备	My Tailscale devices
+家里网络上的设备	Devices on my home network
+Tailscale 设备不用配对	Tailscale devices need no pairing
+每台设备都要配对	Every device must be paired
+· 出错时不会自动重新启动	· does not start again after a crash
+重启服务	Restart Linecue
+不对劲时可以试试。	Worth a try when something seems stuck.
+#
+# ---------------------------------------------------------------- MCP
+模型名,如 large-v3、large-v3-turbo、small(不带 ggml- 和 .bin 也可);不填 = 已安装里最好的那个	Model name, e.g. large-v3, large-v3-turbo, small (ggml- and .bin may be left off); empty = the best one installed
+语言代码:zh、en、auto 等	Language code: zh, en, auto and so on
+DTW 逐字时间(较慢);模型没有 DTW 预设时自动关闭	DTW word timing (slower); turned off by itself when the model has no DTW preset
+yt-srt:在运行 yt-srt 的电脑上用 Whisper 把 YouTube 网址或本地影音转成字幕,并提供字幕审阅编辑器。	yt-srt: turns YouTube links or local media into subtitles with Whisper on the PC running yt-srt, and offers a subtitle review editor.␣
+所有路径参数只能位于允许的根目录内(见 list_jobs 返回的 allowed_roots)。转写是异步的:先拿 job_id,再用 job_status 轮询。	Every path must be inside an allowed root (see allowed_roots from list_jobs). Transcription is asynchronous: get a job_id, then poll job_status.
+转写 YouTube 网址	Transcribe a YouTube link
+提交一个 YouTube 网址去转写,立即返回 job_id。之后用 job_status 查进度,完成后用 export_job 取输出包。	Sends a YouTube link to be transcribed and returns a job_id at once. Follow it with job_status; when done, get the output package with export_job.
+YouTube 网址	YouTube link
+转写本地影音文件	Transcribe a local media file
+转写允许根目录内的本地视频或音频(ffmpeg 先抽成 16k 单声道),流程与输出包和网址任务相同。返回 job_id。	Transcribes a local video or audio file inside an allowed root (ffmpeg first makes 16 kHz mono); same process and package as a link job. Returns a job_id.
+影音文件的完整路径(运行 yt-srt 的那台电脑上的路径)	Full path of the media file (on the PC running yt-srt)
+只转写开头这么多秒(测试用);省略则整段	Transcribe only this many seconds from the start (for tests); leave out for all of it
+查询任务状态	Job status
+返回任务的状态(排队中/处理中/完成/失败)、进度、标题、错误原因和复查摘要。	Returns the job’s state (queued/working/done/failed), progress, title, error and review summary.
+列出任务	List jobs
+列出最近的任务(新的在前),并返回允许的路径根目录。	Lists recent jobs (newest first) and the allowed path roots.
+导出输出包	Export the output package
+把完成任务的输出包(.srt、.marked.srt、.txt、.lowconf.txt、.listen.txt、.lint.txt、.whisper.json、info.txt)解到 dest_dir。不覆盖同名文件,冲突时加后缀。	Unpacks a finished job’s package (.srt, .marked.srt, .txt, .lowconf.txt, .listen.txt, .lint.txt, .whisper.json, info.txt) into dest_dir. Existing files are never overwritten; clashing names get a suffix.
+目标文件夹(允许根目录内;不存在会建立)	Destination folder (inside an allowed root; created if missing)
+开审阅会话	Open a review session
+用字幕、review.json(可选)和影音(可选)建一个审阅会话,返回在浏览器里打开的编辑器链接。media_path 省略时按 review.json 的 media_hint 在同文件夹或上一层查找。	Creates a review session from subtitles, an optional review.json and optional media, and returns the editor link to open in a browser. Without media_path, the review.json media_hint is looked for in the same folder or the one above.
+省略时找	if left out, looks for␣
+字幕名	subtitle name
+取审阅结果	Get the review result
+返回编辑器保存的裁决 JSON(	Returns the decisions JSON saved by the editor (
+原名	name
+.review.decisions.json)和编辑后字幕(	.review.decisions.json) and the edited subtitles (
+.edited.srt)的路径与内容摘要。给 session_id 或 srt_path 其一。	.edited.srt): paths and a summary. Give session_id or srt_path.
+更新 yt-dlp	Update yt-dlp
+运行 bin\\yt-dlp.exe -U,返回更新前后的版本号。YouTube 下载失败(验证解不开)时先试这个。	Runs bin\\yt-dlp.exe -U and returns the versions before and after. Try this first when YouTube downloads fail on the check.
+# ---- web app manifest (webapp.js)
+YouTube 或本地影音转字幕,带审阅与字幕编辑器	Subtitles from YouTube or local media, with review and a subtitle editor
+# ---- shared top bar (webapp.js)
+设置	Settings
+设备	Devices
+连不上服务器	Can’t reach Linecue
+完成通知:开(点一下关掉)	Notifications on (click to turn off)
+通知被浏览器挡住了:在这个网站的设置里允许通知	Notifications are blocked by the browser: allow them in this site’s settings
+完成通知:关(点一下打开)	Notifications off (click to turn on)
+— 转写完成	— transcription done
+— 转写失败	— transcription failed
+处理中:	Working:␣
+· 排队:	· queued:␣
+# ---- settings page (settings.js) and its health list
+重启失败	Restart failed
+找不到	not found
+没有	none
+有	found
+缺少	missing
+YouTube 验证	YouTube check
+没有(YouTube 下载多半会失败)	none (YouTube downloads will mostly fail)
+自动恢复	Recovers by itself
+开着(出错时会自动重新启动)	on (starts again after a crash)
+关着(从开始菜单或用 yt-srt.bat start 打开才有)	off (it is on when you open Linecue from the Start menu or with yt-srt.bat start)
+Linecue 这次启动后不会自动恢复,在这里重启会停掉它。请关掉再重新打开。	Linecue was started in a way that does not bring it back, so restarting here would stop it. Close it and open it again.
+不认识的值:	Unknown value:␣
+不认识的登录来源:	Unknown YouTube sign-in:␣
+:要填整数,范围	: must be a whole number, range
+路径里有不允许的字符:	The path has characters that are not allowed:␣
+不认识的监听方式:	Unknown bind setting:␣
+不是主机名:	Not a host name:␣
+不能在这里改:	Can’t be changed here:␣
+这一项只能在运行 Linecue 的电脑上改:	This can only be changed on the PC running Linecue:␣
+数据夹剩余空间	Free space in the data folder
+不设	Not set
+设置 · Linecue	Settings · Linecue
+运行环境	Environment
+转写要用到的程序与模型。	The programs and models transcription needs.
+常用	General
+在任何一台设备上都能改。保存后马上生效。	Can be changed from any device. Takes effect as soon as you save.
+界面语言	Interface language
+中文/EN 链接只改这台设备的浏览器;这里改的是默认值与 MCP 回答。	The 中文/EN link changes only this browser; this sets the default and the language of MCP answers.
+不设(中文)	Not set (Chinese)
+跟浏览器/系统	Follow the browser/system
+默认登录来源	Usual YouTube sign-in
+新任务预先选中的 YouTube 登录来源。	What new jobs start with.
+保留任务数	Jobs kept
+超过就删掉最旧的任务和它的文件(下次开始新任务时)。	Beyond this, the oldest job and its files are deleted (when the next job starts).
+同时转写	Jobs at once
+显卡够大才调高。	Raise only with a large enough graphics card.
+这台电脑	This PC
+文件夹与网络。保存后要重启服务才生效。	Folders and network. Takes effect after a restart.
+🔒 这些只能在运行 Linecue 的电脑上改(从别的设备改错了可能连不回来)。	🔒 These can only be changed on the PC running Linecue (a wrong value set from another device could lock you out).
+允许的文件夹	Allowed folders
+MCP 与本地文件只能用这些文件夹里的文件。每行一个。	MCP and local files may only use files inside these folders. One per line.
+审阅文件夹	Review folder
+字幕、审阅清单(review.json)与影音放这里,主页会列出来,编辑器能直接打开。	Put subtitles, their review lists (review.json) and media here: the main page lists them and the editor opens them directly.
+模型文件夹	Models folder
+不填 = 数据夹里的 models。	Empty = models in the data folder.
+谁能打开	Who can open it
+想用手机或别的电脑打开时才要改。	Change this only to open Linecue from a phone or another PC.
+默认(只有这台电脑)	Usual (this PC only)
+端口	Port
+额外的地址名	Extra host names
+用自己的网址打开时填,空格分开。	Fill in if you open it at your own address; separate with spaces.
+保存	Save
+↻ 现在重启	↻ Restart now
+这台设备	This device
+只存在这个浏览器里。	Kept only in this browser.
+通知里显示视频标题	Show video titles in notifications
+关掉后通知只说「有一个任务完成」,锁屏上不露标题。	When off, notifications only say a job finished, so titles don’t show on a lock screen.
+关于	About
+版本	Version
+数据夹	Data folder
+MCP 地址	MCP address
+· 密钥	· key
+显示	Show
+隐藏	Hide
+数据夹与 MCP 密钥只在运行 Linecue 的电脑上显示。	The data folder and MCP key are shown only on the PC running Linecue.
+请求格式不对	Malformed request
+没有改动。	Nothing changed.
+已保存,马上生效。	Saved, and already in effect.
+已保存。有改动要重启服务才生效。	Saved. Some changes take effect after a restart.
+已保存。有改动要关掉 Linecue 再重新打开才生效。	Saved. Some changes take effect after you close Linecue and open it again.
+有改动要重启服务才生效。	Some changes take effect after a restart.
+有改动要关掉 Linecue 再重新打开才生效。	Some changes take effect after you close Linecue and open it again.
+环境变量	The environment variable
+优先,在这里改没有作用。	wins, so changing this here has no effect.
+config.json 读不了,现在用的是默认设置。请修好这个文件再重启:	config.json can’t be read, so the default settings are in use. Repair the file, then restart:␣
+config.json 读不了,没有保存。请先修好这个文件:	config.json can’t be read, so nothing was saved. Repair the file first:␣
+config.json 里有一项不能用,没有采用:	A setting in config.json can’t be used and is ignored:␣
+的值不能用:	␣has a value that can’t be used:␣
+保存失败:	Save failed:␣
+有任务在跑:跑完后自动重启。	A job is running: Linecue restarts once it finishes.
+更新中…	Updating…
+已是最新版:	Already up to date:␣
+已更新:	Updated:␣
+更新失败:	Update failed:␣
+一个任务	A job
+# ---- devices page and pairing (devices.js)
+别的设备	Other devices
+别的设备要不要先在「设备」页用 6 位码配对。自动 = 只开给 Tailscale 时不用,开给家里的网络时要。	Whether other devices must first be paired with a 6-digit code on the Devices page. Automatic = not for Tailscale devices, unless Linecue is open to your home network.
+自动	Automatic
+这台设备还没配对。打开 /pair 输入配对码。	This device isn’t paired yet. Open /pair and enter a pairing code.
+配对 · Linecue	Pair · Linecue
+配对这台设备	Pair this device
+在已经能用 Linecue 的设备上打开「设备」页,点「配对新设备」,把 6 位码输入这里。	On a device that can already use Linecue, open the Devices page, click “Pair a new device” and enter the 6-digit code here.
+配对码	Pairing code
+这台设备的名字(例如:手机)	A name for this device (e.g. phone)
+设备名字	Device name
+配对	Pair
+配对失败	Pairing failed
+这台	this one
+改名	Rename
+移除	Remove
+还没有配对的设备。	No paired devices yet.
+要配对	Pairing required
+:这台电脑以外的设备,要先配对才能用。	: devices other than this PC must be paired before they can use it.
+只有这台电脑	This PC only
+:Linecue 只在这台电脑上监听。要让手机或另一台电脑用,到「设置 → 谁能打开」改。	: no other device can open Linecue. To use it from a phone or another PC, change Settings → Who can open it.
+信任 Tailscale	Trusting Tailscale
+:你的 Tailscale 设备直接能用,不用配对;其他来源(家里网络、隧道、Funnel)要先配对。要更严,到「设置 → 别的设备」改。	: your Tailscale devices can use it directly, without pairing; anything else (home network, tunnels, Funnel) must be paired. To be stricter, change Settings → Other devices.
+设备 · Linecue	Devices · Linecue
+谁能用	Who can use it
+配对新设备	Pair a new device
+点下面的按钮得到 6 位码(5 分钟内有效,只能用一次),在新设备上打开下面的地址输入。	Click the button for a 6-digit code (valid 5 minutes, once), then open the address below on the new device and enter it.
+在新设备上打开:	On the new device, open:
+这台设备还没配对,不能配对别的设备。	This device isn’t paired, so it can’t pair others.
+已配对的设备	Paired devices
+名字	Name
+配对于	Paired
+最近使用	Last used
+用 Tailscale 的 https 地址打开,手机和别的电脑才能「安装」Linecue、收到完成通知,安卓手机也才能从别的 app 分享过来。	Phones and other PCs can install Linecue and get notifications only when they open it at a Tailscale https address. Sharing to Linecue from other apps on an Android phone needs it too.
+查看 tailscale serve 状态	Show tailscale serve status
+开启 https 地址	Turn on the https address
+按钮会运行	The button runs
+。关掉:在这台电脑运行	. To turn it off, run on this PC:
+只能在运行 Linecue 的电脑上设定。	Can only be set on the PC running Linecue.
+错太多次了,10 分钟后再试。	Too many wrong tries; try again in 10 minutes.
+没有有效的配对码:在已配对的设备上重新点「配对新设备」。	No valid pairing code: click “Pair a new device” again on a paired device.
+配对码不对。	Wrong pairing code.
+配对码不对,已失效:请重新产生一个。	Wrong pairing code; it no longer works: make a new one.
+找不到这台设备。	Device not found.
+名字不能空白。	The name can’t be empty.
+这台电脑没装 Tailscale。	Tailscale isn’t installed on this PC.
+还剩	Time left␣
+· 配对成功后刷新这页就会看到新设备	· reload this page after pairing to see the new device
+已过期,再点一次产生新码	Expired; click again for a new code
+新名字:	New name:
+移除「	Remove “
+」?它要重新配对才能再用。	”? It will need to be paired again.
+在这台电脑运行 tailscale serve,让你的 Tailscale 设备能用 https 地址打开 Linecue?	Run tailscale serve on this PC, so your Tailscale devices can open Linecue at an https address?
+没有这个网页或文件	There is no such page or file
+服务出错了。详情已写进日志。	Something went wrong in Linecue. The details are in its log.
+拒绝了来自别处的请求	Refused a request from elsewhere
+找不到这个任务,可能已经删除	No such job. It may have been deleted.
+这个任务已经结束了	This job has already ended
+没有 Whisper 模型。到「设置」里的安装页下载。	No Whisper models. Download one on the setup page (see Settings).
+这个任务没有复查数据	This job has no review data
+这个文件不是 .srt 字幕	This file is not .srt subtitles
+字幕是空的或格式不对,没有保存	The subtitles are empty or not valid, so nothing was saved
+打不开这份审阅清单	Can’t open this review list
+会覆盖原来的字幕,没有保存	This would overwrite the original subtitles, so nothing was saved
+这个设置不能用	This setting can’t be used
+yt-dlp 更新失败	Updating yt-dlp failed
+Tailscale 没有照做	Tailscale did not do it
+回到任务列表	Back to the jobs
+没有成功	That didn’t work
+内容太大了,没有收下	Too large, so nothing was accepted
+请求太频繁,请稍等几秒再试	Too many requests. Wait a few seconds and try again.
+排队的任务太多了,等一些跑完再加	Too many jobs are waiting. Add more when some have finished.
+开着,但还是更新前的版本。空闲时会自动换新;一直没换就运行 yt-srt.bat restart	on, but still the version from before the update. It is replaced when no job is running; if that never happens, run yt-srt.bat restart
+附加模块 $	Add-on ␣
+没有启用:	␣is switched off:␣
+载入时出错,原因见日志。	it failed to load. The log says why.
+它需要更新版的 Linecue。	it needs a newer Linecue.
+它是给旧版 Linecue 写的,要更新它。	it was written for an older Linecue and needs updating.
+它没有写明接口版本(见 MODULES.md)。	it does not say which interface version it is for (see MODULES.md).
+附加模块	Add-ons
+这不是影音文件	This is not a video or audio file
+这次上传已经失效,请重新选文件	This upload is no longer there. Choose the file again.
+上传还没完成	The upload is not finished yet
+还没传完的文件太多了,等一些传完再加	Too many unfinished uploads. Wait for some to finish.
+运行 Linecue 的电脑磁盘空间不够	The PC running Linecue does not have enough free disk space
+读不出这个文件里的声音:可能没有声音、已经损坏,或不是影音文件。	Could not read any sound from this file: it may have no sound, be damaged, or not be a media file.
+选影音文件…	Choose media files…
+或把文件拖到这一页。文件会传到运行 Linecue 的电脑上转写。	or drop them on this page. They are sent to the PC running Linecue and transcribed there.
+上传中…	Uploading…
+这不是影音文件:	Not a video or audio file:␣
+连接断了,正在重试…	Connection lost, trying again…
+不要这个文件	Remove this file
+校对后的字幕只能配一个文件,请一次传一个。	Corrected subtitles go with one file only. Send one file at a time.
+没传完的文件还在:再点「开始转写」会接着传。	Unfinished files are still listed. Press Transcribe again to go on where they stopped.
+收不下分享来的内容,可能文件太大。请在这里用「选影音文件」。	Could not take what was shared; the file may be too big. Use Choose media files here instead.
+Linecue 刚准备好,请再分享一次。	Linecue has only just got ready. Please share it again.
+本地文件	local file
+缺什么就到	Get anything that is missing on the␣
+安装页	setup page
+下载。	.
+加到开始菜单	Add to the Start menu
+✓ 已加到开始菜单	✓ In the Start menu
+没能加到开始菜单。原因在日志里。	Could not add it to the Start menu. The log says why.
+下载 YouTube 的声音	Downloads the sound from YouTube
+转换声音	Converts the sound
+用显卡转写	Transcribes on the graphics card
+显卡用不了时的后备	In case the graphics card cannot be used
+转写	Transcribes
+Whisper 的「耳朵」	What Whisper listens with
+推荐	Recommended
+安装 · Linecue	Setup · Linecue
+准备 Linecue	Set up Linecue
+以后再说	Later
+停止	Stop
+可以关掉这一页,下载会继续。	You can close this page; the download goes on.
+再试一次	Try again
+下载并准备好	Download and set up
+核对与解压中…	Checking and unpacking…
+等待中	Waiting
+有些没有下载成功。再试一次会跳过已经好的。	Some downloads did not finish. Trying again skips what is already there.
+有新版 Linecue	New version of Linecue:
+到设置页更新	Update it in Settings
+连不上 GitHub,稍后再试	Could not reach GitHub. Try again later
+没有可以退回的版本	There is no earlier version to go back to
+更新	Updates
+现在是	This is version
+。更新只换程序,任务、字幕与设置都不动;新版起不来会自动换回旧版。	. An update changes only the program, not your jobs, subtitles or settings. If the new version does not start, the old one comes back by itself.
+在 GitHub 上看这一版	See this version on GitHub
+查看有没有新版	Look for a new version
+🔒 只能在运行 Linecue 的电脑上更新或退回。	🔒 Updating and going back work only on the PC running Linecue.
+查看新版	Look for new versions
+每天问一次 GitHub 有没有新版。不会自动安装。	Asks GitHub once a day. Never installs by itself.
+每天	Every day
+关掉	Off
+正在下载	Downloading
+等正在跑的任务结束后更换…	Waiting for the running jobs to finish…
+正在更换到	Changing to
+,页面会自动回来…	; this page comes back by itself…
+这些附加模块在	These add-ons would be switched off in
+里会停用:	:
+没有更新成功,什么都没改:	The update did not work and nothing was changed:␣
+起不来,已换回	did not start, so this is again
+。原因:	. Reason:␣
+有新版	New version:
+已是最新版。上次查看:	This is the newest version. Last looked:␣
+还没查看过。	Not looked yet.
+仍要更新	Update anyway
+更新到	Update to
+退回	Go back to
+最准	Best accuracy
+错字最少	Fewest mistakes
+错字最少,但很慢:可能要录音长度的好几倍	Fewest mistakes, but slow: can take several times as long as the recording
+兼顾	Balanced
+几乎一样准,快好几倍	Almost as accurate, several times faster
+准得多,但可能比录音本身还久	Much more accurate, but can take longer than the recording itself
+最快	Fast
+错字比较多	More mistakes to correct
+一小时的录音大约要 20 到 40 分钟;错字比较多	About 20 to 40 minutes for an hour of speech; more mistakes to correct
+选一种转写方式,其余的会自动下载好。只需要做一次。	Choose how to transcribe. Everything else is downloaded for you. You only do this once.
+下载还缺的东西。只需要做一次。	Download what is still missing. You only do this once.
+要多准,还是要多快	Accuracy or speed?
+这台电脑有 NVIDIA 显卡,转写会很快。	This PC has an NVIDIA graphics card, so transcribing is fast.
+这台电脑没有 NVIDIA 显卡,会用处理器转写,比较慢。	This PC has no NVIDIA graphics card, so the processor does the work, which is slower.
+都准备好了	All set
+在主页面贴上 YouTube 链接,或把影音文件拖进去,就能开始。	Paste a YouTube link on the main page, or drop a video or audio file on it, to begin.
+会下载什么	What gets downloaded
+都来自各自的官方网站,下载后会核对校验码。	Each comes from its official source and is checked against the published checksum.
+开始使用	Start using it
+安装后可选	after setup
+用这个登录重试	Try again with this sign-in
+先在运行 Linecue 的电脑上打开 Firefox,登录 YouTube。没有 Firefox 就先装一个:Edge 和 Chrome 的登录,Windows 不让别的程序读。	First open Firefox on the PC running Linecue and sign in to YouTube. No Firefox? Install it: Windows does not let other programs read the logins of Edge and Chrome.
+安装完成后,任务会列在这里。	Your transcriptions appear here once setup is finished.
+还差一步:下载转写要用的东西,之后就能开始。	One step left: download what transcribing needs, then you can start.
+完成安装	Finish setup

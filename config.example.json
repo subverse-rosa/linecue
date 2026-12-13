@@ -1,0 +1,19 @@
+{
+  "_comment": "Copy to config.json in the data folder (YTSRT_DATA, else C:\\yt-srt-data if it exists, else %LOCALAPPDATA%\\yt-srt on Windows or ~/.local/share/yt-srt elsewhere). Relative paths are relative to the data folder. Every key is optional. Made from settings-table.json, which lists every setting.",
+  "lang": "auto",
+  "port": 8756,
+  "bind": "local",
+  "allowedHosts": [],
+  "binDir": "bin",
+  "jobsDir": "jobs",
+  "runDir": "run",
+  "logsDir": "logs",
+  "modulesDir": null,
+  "allowedRoots": [
+    "D:\\Subtitles",
+    "jobs"
+  ],
+  "inboxRoot": "D:\\Subtitles\\inbox",
+  "keepJobs": 40,
+  "maxConcurrent": 1
+}

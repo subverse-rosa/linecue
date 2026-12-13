@@ -1,0 +1,33 @@
+# --- not source: never commit ---
+node_modules/
+# data folder (normally C:\yt-srt-data, but never inside the repo either)
+jobs/
+run/
+logs/
+bin/
+_to_delete/
+# models and binaries
+*.bin
+*.exe
+*.dll
+*.7z
+*.zip
+*.wav
+*.mp3
+!tests/fixtures/audio.mp3
+*.mp4
+# secrets and local config
+settings.json
+secrets.json
+config.json
+cookies*.txt
+*.key
+.env
+# leftovers
+*.bak*
+*.log
+*-test/
+
+# written by scripts/deploy-manifest.sh after each commit; read by the MCP tool deploy
+deploy-manifest.json
+deploy-manifest.json.tmp

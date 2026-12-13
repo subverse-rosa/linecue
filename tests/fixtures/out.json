@@ -1,0 +1,366 @@
+{
+ "systeminfo": "test fixture",
+ "model": {
+  "type": "small",
+  "multilingual": true,
+  "vocab": 51865,
+  "audio": {
+   "ctx": 1500,
+   "state": 768,
+   "head": 12,
+   "layer": 12
+  },
+  "text": {
+   "ctx": 448,
+   "state": 768,
+   "head": 12,
+   "layer": 12
+  },
+  "mels": 80,
+  "ftype": 1
+ },
+ "params": {
+  "model": "fixture",
+  "language": "en",
+  "translate": false
+ },
+ "result": {
+  "language": "en"
+ },
+ "transcription": [
+  {
+   "timestamps": {
+    "from": "00:00:00,000",
+    "to": "00:00:03,340"
+   },
+   "offsets": {
+    "from": 0,
+    "to": 3340
+   },
+   "text": " The quick brown fox jumps over the lazy dog.",
+   "tokens": [
+    {
+     "text": "[_BEG_]",
+     "timestamps": {
+      "from": "00:00:00,000",
+      "to": "00:00:00,000"
+     },
+     "offsets": {
+      "from": 0,
+      "to": 0
+     },
+     "id": 50364,
+     "p": 0.978694,
+     "t_dtw": -1
+    },
+    {
+     "text": " The",
+     "timestamps": {
+      "from": "00:00:00,120",
+      "to": "00:00:00,250"
+     },
+     "offsets": {
+      "from": 120,
+      "to": 250
+     },
+     "id": 440,
+     "p": 0.814739,
+     "t_dtw": -1
+    },
+    {
+     "text": " quick",
+     "timestamps": {
+      "from": "00:00:00,260",
+      "to": "00:00:00,690"
+     },
+     "offsets": {
+      "from": 260,
+      "to": 690
+     },
+     "id": 1702,
+     "p": 0.959695,
+     "t_dtw": -1
+    },
+    {
+     "text": " brown",
+     "timestamps": {
+      "from": "00:00:00,690",
+      "to": "00:00:01,120"
+     },
+     "offsets": {
+      "from": 690,
+      "to": 1120
+     },
+     "id": 6292,
+     "p": 0.903909,
+     "t_dtw": -1
+    },
+    {
+     "text": " fox",
+     "timestamps": {
+      "from": "00:00:01,120",
+      "to": "00:00:01,370"
+     },
+     "offsets": {
+      "from": 1120,
+      "to": 1370
+     },
+     "id": 21026,
+     "p": 0.937648,
+     "t_dtw": -1
+    },
+    {
+     "text": " jumps",
+     "timestamps": {
+      "from": "00:00:01,380",
+      "to": "00:00:01,800"
+     },
+     "offsets": {
+      "from": 1380,
+      "to": 1800
+     },
+     "id": 16704,
+     "p": 0.99721,
+     "t_dtw": -1
+    },
+    {
+     "text": " over",
+     "timestamps": {
+      "from": "00:00:01,810",
+      "to": "00:00:02,160"
+     },
+     "offsets": {
+      "from": 1810,
+      "to": 2160
+     },
+     "id": 670,
+     "p": 0.999462,
+     "t_dtw": -1
+    },
+    {
+     "text": " the",
+     "timestamps": {
+      "from": "00:00:02,160",
+      "to": "00:00:02,420"
+     },
+     "offsets": {
+      "from": 2160,
+      "to": 2420
+     },
+     "id": 264,
+     "p": 0.996455,
+     "t_dtw": -1
+    },
+    {
+     "text": " lazy",
+     "timestamps": {
+      "from": "00:00:02,420",
+      "to": "00:00:02,510"
+     },
+     "offsets": {
+      "from": 2420,
+      "to": 2510
+     },
+     "id": 14847,
+     "p": 0.961095,
+     "t_dtw": -1
+    },
+    {
+     "text": " dog",
+     "timestamps": {
+      "from": "00:00:03,030",
+      "to": "00:00:03,030"
+     },
+     "offsets": {
+      "from": 3030,
+      "to": 3030
+     },
+     "id": 3000,
+     "p": 0.991881,
+     "t_dtw": -1
+    },
+    {
+     "text": ".",
+     "timestamps": {
+      "from": "00:00:03,340",
+      "to": "00:00:03,340"
+     },
+     "offsets": {
+      "from": 3340,
+      "to": 3340
+     },
+     "id": 13,
+     "p": 0.852926,
+     "t_dtw": -1
+    },
+    {
+     "text": "[_TT_167]",
+     "timestamps": {
+      "from": "00:00:03,340",
+      "to": "00:00:03,340"
+     },
+     "offsets": {
+      "from": 3340,
+      "to": 3340
+     },
+     "id": 50531,
+     "p": 0.0787379,
+     "t_dtw": -1
+    }
+   ]
+  },
+  {
+   "timestamps": {
+    "from": "00:00:03,340",
+    "to": "00:00:05,680"
+   },
+   "offsets": {
+    "from": 3340,
+    "to": 5680
+   },
+   "text": " Setup downloaded this model and it works.",
+   "tokens": [
+    {
+     "text": " Set",
+     "timestamps": {
+      "from": "00:00:03,460",
+      "to": "00:00:03,530"
+     },
+     "offsets": {
+      "from": 3460,
+      "to": 3530
+     },
+     "id": 8928,
+     "p": 0.956245,
+     "t_dtw": -1
+    },
+    {
+     "text": "up",
+     "timestamps": {
+      "from": "00:00:03,530",
+      "to": "00:00:03,610"
+     },
+     "offsets": {
+      "from": 3530,
+      "to": 3610
+     },
+     "id": 1010,
+     "p": 0.744258,
+     "t_dtw": -1
+    },
+    {
+     "text": " downloaded",
+     "timestamps": {
+      "from": "00:00:03,670",
+      "to": "00:00:04,280"
+     },
+     "offsets": {
+      "from": 3670,
+      "to": 4280
+     },
+     "id": 21748,
+     "p": 0.987863,
+     "t_dtw": -1
+    },
+    {
+     "text": " this",
+     "timestamps": {
+      "from": "00:00:04,280",
+      "to": "00:00:04,490"
+     },
+     "offsets": {
+      "from": 4280,
+      "to": 4490
+     },
+     "id": 341,
+     "p": 0.997744,
+     "t_dtw": -1
+    },
+    {
+     "text": " model",
+     "timestamps": {
+      "from": "00:00:04,550",
+      "to": "00:00:04,840"
+     },
+     "offsets": {
+      "from": 4550,
+      "to": 4840
+     },
+     "id": 2316,
+     "p": 0.998868,
+     "t_dtw": -1
+    },
+    {
+     "text": " and",
+     "timestamps": {
+      "from": "00:00:04,840",
+      "to": "00:00:05,030"
+     },
+     "offsets": {
+      "from": 4840,
+      "to": 5030
+     },
+     "id": 293,
+     "p": 0.990403,
+     "t_dtw": -1
+    },
+    {
+     "text": " it",
+     "timestamps": {
+      "from": "00:00:05,030",
+      "to": "00:00:05,140"
+     },
+     "offsets": {
+      "from": 5030,
+      "to": 5140
+     },
+     "id": 309,
+     "p": 0.998616,
+     "t_dtw": -1
+    },
+    {
+     "text": " works",
+     "timestamps": {
+      "from": "00:00:05,150",
+      "to": "00:00:05,460"
+     },
+     "offsets": {
+      "from": 5150,
+      "to": 5460
+     },
+     "id": 1985,
+     "p": 0.999005,
+     "t_dtw": -1
+    },
+    {
+     "text": ".",
+     "timestamps": {
+      "from": "00:00:05,460",
+      "to": "00:00:05,680"
+     },
+     "offsets": {
+      "from": 5460,
+      "to": 5680
+     },
+     "id": 13,
+     "p": 0.825655,
+     "t_dtw": -1
+    },
+    {
+     "text": "[_TT_284]",
+     "timestamps": {
+      "from": "00:00:05,680",
+      "to": "00:00:05,680"
+     },
+     "offsets": {
+      "from": 5680,
+      "to": 5680
+     },
+     "id": 50648,
+     "p": 0.0686462,
+     "t_dtw": -1
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,36 @@
+{
+  "_comment": [
+    "Every setting config.json may hold: the one place for its default, its limits and who may change it.",
+    "Read by config.js (server and Settings page) and yt-srt.ps1. config.example.json is made from it: bun scripts/build-config-example.mjs",
+    "kind      choice | cookie | int | bool | bind | path | paths | hosts (checked in config.js)",
+    "default   used when config.json leaves the setting out; paths are relative to the data folder",
+    "env       environment variable that wins over config.json",
+    "where     who may change it on the Settings page: common = any device, local = only the PC running Linecue, none = not on the page",
+    "live      true = takes effect as soon as it is saved; otherwise at the next start",
+    "ifInvalid used instead of the default when the value in config.json cannot be read",
+    "example   its value in config.example.json"
+  ],
+  "lang":          { "kind": "choice", "choices": ["zh", "en", "auto"], "default": "", "where": "common", "live": true, "example": "auto" },
+  "port":          { "kind": "int", "min": 1, "max": 65535, "default": 8756, "env": "PORT", "where": "local", "example": 8756 },
+  "bind":          { "kind": "bind", "choices": ["local", "tailscale", "all"], "default": "local", "env": "HOST", "where": "local", "example": "local" },
+  "devices":       { "kind": "choice", "choices": ["trust-tailnet", "pair"], "default": "", "where": "local" },
+  "allowedHosts":  { "kind": "hosts", "default": [], "where": "local", "example": [] },
+
+  "binDir":        { "kind": "path", "default": "bin", "where": "none", "example": "bin" },
+  "jobsDir":       { "kind": "path", "default": "jobs", "where": "none", "example": "jobs" },
+  "runDir":        { "kind": "path", "default": "run", "where": "none", "example": "run" },
+  "logsDir":       { "kind": "path", "default": "logs", "where": "none", "example": "logs" },
+  "modulesDir":    { "kind": "path", "default": "", "where": "none", "example": null },
+  "modelsDir":     { "kind": "path", "default": "models", "env": "YTSRT_MODELS", "where": "local" },
+  "whisperDir":    { "kind": "path", "default": "", "where": "none" },
+  "whisperGpu":    { "kind": "bool", "default": false, "where": "none" },
+
+  "allowedRoots":  { "kind": "paths", "default": [], "where": "local", "example": ["D:\\Subtitles", "jobs"] },
+  "inboxRoot":     { "kind": "path", "default": "", "where": "local", "example": "D:\\Subtitles\\inbox" },
+
+  "updates":       { "kind": "choice", "choices": ["check", "off"], "default": "check", "where": "common", "live": true },
+
+  "keepJobs":      { "kind": "int", "min": 1, "max": 1000, "default": 40, "ifInvalid": 1000000, "env": "KEEP_JOBS", "where": "common", "live": true, "example": 40 },
+  "maxConcurrent": { "kind": "int", "min": 1, "max": 8, "default": 1, "env": "MAX_CONCURRENT", "where": "common", "live": true, "example": 1 },
+  "cookieBrowser": { "kind": "cookie", "default": "", "env": "COOKIE_BROWSER", "where": "common", "live": true }
+}
