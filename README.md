@@ -12,6 +12,9 @@ them in the built-in editor, which shows you the words it was not sure of.
 - **Any language Whisper knows.** The subtitles are in the language that is spoken. The app itself is in
   English and Chinese.
 
+**This is an early version.** It has mostly been used on one PC so far. If something
+goes wrong, please [open an issue](https://github.com/subverse-rosa/linecue/issues) and say what you saw.
+
 ## What you need
 
 - Windows 10 or 11, 64-bit, with about 2 to 6 GB free.
@@ -20,13 +23,13 @@ them in the built-in editor, which shows you the words it was not sure of.
 
 ## Install
 
-1. Download the newest `.zip` from the Releases page of this project.
+1. Download `Linecue-<version>.zip` from the [newest release](https://github.com/subverse-rosa/linecue/releases/latest).
 2. **Extract it** to a folder where it can stay, such as `C:\Linecue`. The app runs from there.
 3. Double-click **`install.bat`** in that folder. It adds Linecue to the Start menu and opens it.
 4. Choose between accuracy and speed, and press **Download and set up**.
 
 Windows may say it protected your PC, because the file comes from the internet and is not signed. If you
-downloaded it from this project's Releases page, choose *More info*, then *Run anyway*.
+downloaded it from that page, choose *More info*, then *Run anyway*.
 
 To update, press the button in Settings when a new version is announced there. To remove Linecue, run
 `yt-srt.bat stop` and `yt-srt.bat app off` in its folder, then delete that folder and the data folder
