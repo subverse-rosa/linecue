@@ -1,10 +1,11 @@
-// settings.js — the Settings page: a health checklist, the settings kept in config.json, this
-// device's own preferences, and About (version, data folder, MCP).
+// settings.js — the Settings page: whether it can transcribe, how it transcribes, language and
+// notifications, updates, and Advanced (folders, connecting Claude, restart). Who may open Linecue
+// is on the Devices page (devices.js). The fields and the save bar are in server/settings-form.js.
 //
 // What may be changed from where:
 //   • "common" settings (language, login source, jobs kept, concurrent jobs) from any device that
 //     can open the page;
-//   • "this PC" settings (folders, network, port) only from the PC running Linecue — see
+//   • "this PC" settings (folders; on the Devices page: network, port) only from the PC running Linecue — see
 //     classifyRequest in guard.js: traffic through `tailscale serve` or a tunnel never counts;
 //   • the MCP key is shown only locally.
 // What exists, the defaults and the checks are in settings-table.json and config.js, which also
@@ -17,6 +18,7 @@ import os from "node:os";
 import { classifyRequest, clientAddress } from "./guard.js";
 import { L, localize } from "./i18n.js";
 import { TABLE } from "./config.js";
+import { FORM_CSS, formFields, formScript, saveBar } from "./server/settings-form.js";
 import { pageScript, pageShell } from "./webapp.js";
 import { esc } from "./ui.js";
 import { Problem } from "./errors.js";
@@ -71,101 +73,81 @@ export function createSettings(ctx) {
   async function healthItems(lang) {
     const items = await ctx.health(lang);
     const free = diskFree();
-    if (free !== null) items.push({ sev: free < 5e9 ? "warn" : "ok", label: localize("数据夹剩余空间", lang, true), detail: (free / 1e9).toFixed(1) + " GB" });
+    if (free !== null) items.push({ key: "space", sev: free < 5e9 ? "warn" : "ok", label: localize("磁盘空间", lang, true), detail: L(lang)`${(free / 1e9).toFixed(1)} GB 可用` });
     return items;
   }
 
   async function page(lang, local) {
-    const t = L(lang), cfg = ctx.conf.saved(), items = await healthItems(lang);
-    const ICON = { ok: "✓", warn: "⚠", bad: "✗" };
+    const t = L(lang), { cfg, opt, num, env } = formFields(ctx.conf, lang);      // reads config.json again, so before its health
+    const items = await healthItems(lang);
+    const ICON = { ok: "✓", warn: "⚠", bad: "✗" }, worst = ["bad", "warn"].find((s) => items.some((x) => x.sev === s)) || "ok";
     const health = items.map((x) => `<li class="h-${x.sev}"><b>${ICON[x.sev] || "·"}</b><span>${esc(x.label)}</span><em>${esc(x.detail || "")}</em></li>`).join("");
-    const opt = (v, cur, label) => `<option value="${esc(v)}"${String(cur ?? "") === v ? " selected" : ""}>${esc(label)}</option>`;
-    const dis = local ? "" : " disabled";
-    const mcp = ctx.mcp();
-    const logins = ctx.cookies(lang), dflt = logins.find((c) => c.id === ctx.defaultCookies());
-    const cookieOpts = opt("", cfg.cookieBrowser, localize("不设", lang, true) + (cfg.cookieBrowser || !dflt ? "" : " (" + dflt.label + ")")) + logins.map((c) => opt(c.id, cfg.cookieBrowser, c.label)).join("");
-    // limits and default of a number; and a note when an environment variable decides instead
-    const num = (k) => `name="${k}" type="number" min="${TABLE[k].min}" max="${TABLE[k].max}" value="${esc(cfg[k] ?? "")}" placeholder="${TABLE[k].default}"`;
-    const env = (k) => (ctx.conf.envOf(k) ? `<small class="env">${localize("环境变量", lang, true)} ${ctx.conf.envOf(k)} ${localize("优先,在这里改没有作用。", lang, true)}</small>` : "");
-    const waiting = ctx.conf.pending().length > 0;
-    return pageShell({ lang, bar: "settings", title: t`设置 · Linecue`, css: `
-  h1{font-size:21px;margin:0 0 16px} h2{font-size:15px;margin:0 0 4px} .sub{color:var(--dim);font-size:13px;margin:0 0 12px}
-  ul.health{list-style:none;margin:0;padding:0} ul.health li{display:grid;grid-template-columns:22px 1fr auto;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
-  ul.health li:first-child{border-top:0} ul.health em{color:var(--dim);font-style:normal;font-size:13px;text-align:right;overflow-wrap:anywhere}
-  .h-ok b{color:var(--ok)} .h-warn b{color:var(--warn)} .h-bad b{color:var(--err)}
-  label.f{display:grid;grid-template-columns:200px 1fr;gap:12px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
-  label.f:first-of-type{border-top:0} label.f small{display:block;color:var(--faint);font-size:12px;margin-top:2px} label.f small.env{color:var(--warn)}
-  input,select,textarea{font:inherit;color:var(--fg);background:var(--field);border:1px solid var(--line);border-radius:7px;padding:6px 9px;width:100%}
-  textarea{min-height:70px;font-family:var(--mono);font-size:13px}
-  input:disabled,select:disabled,textarea:disabled{opacity:.55}
-  input[type=checkbox]{width:auto}
-  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
-  .note{color:var(--dim);font-size:13px} .note a{color:var(--acc)} .lock{color:var(--warn);font-size:13px;margin:0 0 6px}
-  #msg{font-size:13px} #msg.ok{color:var(--ok)} #msg.wait{color:var(--warn)} #msg.err{color:var(--err)}
+    const find = (key) => items.find((x) => x.key === key)?.detail || "", word = (s) => localize(s, lang, true);
+    const dis = local ? "" : " disabled", mcp = ctx.mcp(), usual = cfg.cookieBrowser || ctx.defaultCookies();
+    // What applies when nothing is saved is shown as the choice it amounts to, not as "not set".
+    const cookieOpts = ctx.cookies(lang).map((c) => opt(c.id === usual ? cfg.cookieBrowser || "" : c.id, cfg.cookieBrowser, c.label)).join("");
+    return pageShell({ lang, bar: "settings", title: t`设置 · Linecue`, css: FORM_CSS + `
+  ul.health{list-style:none;margin:0;padding:0} ul.health li{display:grid;grid-template-columns:22px minmax(90px,auto) 1fr;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+  ul.health em{color:var(--dim);font-style:normal;font-size:13px;text-align:right;overflow-wrap:anywhere}
+  .h-ok b,b.h-ok{color:var(--ok)} .h-warn b,b.h-warn{color:var(--warn)} .h-bad b,b.h-bad{color:var(--err)}
   #updnotes{white-space:pre-wrap;max-height:220px;overflow:auto;font-family:inherit;font-size:13px;background:var(--field);border-radius:8px;padding:10px;margin:8px 0}
-  code{font-family:var(--mono);font-size:12.5px;background:var(--field);border:1px solid var(--line);border-radius:5px;padding:1px 5px;word-break:break-all}
-  @media (max-width:640px){ label.f{grid-template-columns:1fr;gap:4px} }
 `, body: t`<div class="wrap">
 <h1>设置</h1>
+<form id="f">
 
-<div class="card">
-  <h2>运行环境</h2><p class="sub">转写要用到的程序与模型。</p>
+<details class="card" id="ready"${worst === "ok" ? "" : " open"}>
+  <summary><b class="h-${worst}">${ICON[worst]}</b><h2>${worst === "ok" ? t`可以转写了` : worst === "warn" ? t`可以转写,有一处要看看` : t`有东西要处理`}</h2><small>${esc([find("whisper"), find("space")].filter(Boolean).join(" · "))}</small></summary>
   <ul class="health">${health}</ul>
-  <div class="row"><button class="btn" id="ytdlp">更新 yt-dlp</button><span class="note" id="ytdlpmsg"></span></div>
-  ${local ? t`<p class="note" style="margin:12px 0 0">缺什么就到<a href="/setup">安装页</a>下载。 <button class="btn sm" type="button" id="app">加到开始菜单</button> <span id="appmsg"></span></p>` : ""}
+  ${local ? t`<p class="note" style="margin:10px 0 0">缺什么就到<a href="/setup">安装页</a>下载。</p>` : ""}
+</details>
+
+<div class="card">
+  <h2>转写任务</h2>
+  <label class="f"><span>新任务的 YouTube 登录来源<small>每个任务还可以另外选。</small>${env("cookieBrowser")}</span><select name="cookieBrowser">${cookieOpts}</select></label>
+  <label class="f"><span>保留几个任务<small>超过就删掉最旧的任务和它的文件(下次开始新任务时)。</small>${env("keepJobs")}</span><input ${num("keepJobs")}></label>
+  <label class="f"><span>同时转写几个<small>显卡够大才调高。</small>${env("maxConcurrent")}</span><input ${num("maxConcurrent")}></label>
 </div>
 
-${ctx.release ? t`<div class="card" id="update">
-  <h2>更新</h2><p class="sub">现在是 <b>${esc(ctx.release)}</b>。更新只换程序,任务、字幕与设置都不动;新版起不来会自动换回旧版。</p>
+<div class="card">
+  <h2>语言与通知</h2>
+  <label class="f"><span>语言<small>给每台设备用,也是回答 Claude 时用的语言。右上角的按钮只改这个浏览器。</small></span>
+    <select name="lang">${opt("auto", cfg.lang, word("跟浏览器一样"))}${opt(cfg.lang ? "zh" : "", cfg.lang, "中文")}${opt("en", cfg.lang, "English")}</select></label>
+  <label class="f side"><span>通知里显示视频标题<small>关掉后锁屏上不露标题。只改这个浏览器。</small></span><input type="checkbox" id="titles"></label>
+</div>
+
+<div class="card"${ctx.release ? ` id="update"` : ""}>
+  <h2>更新</h2>
+  ${ctx.release ? t`<p class="note">现在是 <b>${esc(ctx.release)}</b>。更新只换程序,任务、字幕与设置都不动;新版起不来会自动换回旧版。</p>
   <p class="note" id="updsay" role="status"></p><pre id="updnotes" hidden></pre><p class="note" id="updpage" hidden><a target="_blank" rel="noopener">在 GitHub 上看这一版</a></p>
-  <div class="row"><button class="btn pri" type="button" id="updgo" hidden></button><button class="btn" type="button" id="updlook">查看有没有新版</button><button class="btn" type="button" id="updback" hidden></button></div>
-  ${local ? "" : t`<p class="lock" style="margin:10px 0 0">🔒 只能在运行 Linecue 的电脑上更新或退回。</p>`}
+  <div class="row" style="margin:0 0 10px"><button class="btn pri" type="button" id="updgo" hidden></button><button class="btn" type="button" id="updlook">查看有没有新版</button><button class="btn" type="button" id="updback" hidden></button></div>
+  ${local ? "" : t`<p class="lock">🔒 只能在运行 Linecue 的电脑上更新或退回。</p>`}
+  <label class="f"><span>自动查看新版<small>每天问一次 GitHub 有没有新版。不会自动安装。</small></span>
+    <select name="updates">${opt("", cfg.updates === "off" ? "off" : "", word("每天"))}${opt("off", cfg.updates, word("关掉"))}</select></label>`
+  : t`<p class="note">版本 <code>${esc(version() || "?")}</code></p>`}
+  <div class="f side"><span>yt-dlp ${esc(find("ytdlp"))}<small>从 YouTube 下载用的程序。下载失败时先更新它。</small><small id="ytdlpmsg" role="status"></small></span><button class="btn" type="button" id="ytdlp">更新 yt-dlp</button></div>
 </div>
 
-` : ""}<form id="f">
-<div class="card">
-  <h2>常用</h2><p class="sub">在任何一台设备上都能改。保存后马上生效。</p>
-  <label class="f"><span>界面语言<small>中文/EN 链接只改这台设备的浏览器;这里改的是默认值与 MCP 回答。</small></span>
-    <select name="lang">${opt("", cfg.lang, localize("不设(中文)", lang, true))}${opt("zh", cfg.lang, "中文")}${opt("en", cfg.lang, "English")}${opt("auto", cfg.lang, localize("跟浏览器/系统", lang, true))}</select></label>
-  <label class="f"><span>默认登录来源<small>新任务预先选中的 YouTube 登录来源。</small>${env("cookieBrowser")}</span><select name="cookieBrowser">${cookieOpts}</select></label>
-  <label class="f"><span>保留任务数<small>超过就删掉最旧的任务和它的文件(下次开始新任务时)。</small>${env("keepJobs")}</span><input ${num("keepJobs")}></label>
-  <label class="f"><span>同时转写<small>显卡够大才调高。</small>${env("maxConcurrent")}</span><input ${num("maxConcurrent")}></label>
-  ${ctx.release ? t`<label class="f"><span>查看新版<small>每天问一次 GitHub 有没有新版。不会自动安装。</small></span>
-    <select name="updates">${opt("", cfg.updates === "off" ? "off" : "", localize("每天", lang, true))}${opt("off", cfg.updates, localize("关掉", lang, true))}</select></label>` : ""}
-</div>
+<details class="card" id="more">
+  <summary><h2>进阶</h2><small>文件夹、连接 Claude、重启</small></summary>
+  <h3>文件夹</h3>
+  ${local ? "" : t`<p class="lock">🔒 只能在运行 Linecue 的电脑上改。</p>`}
+  <label class="f wide"><span>Claude 可以用的文件夹<small>Claude 经 Linecue 只能用这些文件夹里的文件。每行一个。</small></span><textarea name="allowedRoots"${dis}>${esc((cfg.allowedRoots || []).join("\n"))}</textarea></label>
+  <label class="f wide"><span>审阅文件夹<small>字幕、审阅清单(review.json)与影音放这里,主页会列出来,编辑器能直接打开。</small></span><input name="inboxRoot" value="${esc(cfg.inboxRoot ?? "")}"${dis}></label>
+  <label class="f wide"><span>模型文件夹<small>不填 = 数据夹里的 models。</small>${env("modelsDir")}</span><input name="modelsDir" value="${esc(cfg.modelsDir ?? "")}"${dis}></label>
+  <h3>连接 Claude(MCP)</h3>
+  ${local ? t`<div class="f side"><span>地址<small><code>${esc(mcp.url)}</code></small></span><button class="btn sm" type="button" data-copy="${esc(mcp.url)}">复制</button></div>
+  <div class="f side"><span>密钥<small><code id="tok" data-t="${esc(mcp.token)}">••••••••</code></small></span><span><button class="btn sm" type="button" id="showtok">显示</button> <button class="btn sm" type="button" data-copy="${esc(mcp.token)}">复制</button></span></div>`
+  : t`<p class="lock">🔒 地址与密钥只在运行 Linecue 的电脑上显示。</p>`}
+  ${local || ctx.supervised ? t`<h3>程序</h3>` : ""}
+  ${local ? t`<div class="f side"><span>数据夹<small><code>${esc(ctx.dataDir)}</code></small></span><button class="btn sm" type="button" data-copy="${esc(ctx.dataDir)}">复制</button></div>
+  <div class="f side"><span>开始菜单的图标<small id="appmsg" role="status"></small></span><button class="btn" type="button" id="app">加到开始菜单</button></div>` : ""}
+  ${ctx.supervised ? t`<div class="f side"><span>重启服务<small id="againmsg" role="status">不对劲时可以试试。</small></span><button class="btn" type="button" id="again">重启服务</button></div>` : ""}
+</details>
 
-<div class="card">
-  <h2>这台电脑</h2><p class="sub">文件夹与网络。保存后要重启服务才生效。</p>
-  ${local ? "" : t`<p class="lock">🔒 这些只能在运行 Linecue 的电脑上改(从别的设备改错了可能连不回来)。</p>`}
-  <label class="f"><span>允许的文件夹<small>MCP 与本地文件只能用这些文件夹里的文件。每行一个。</small></span><textarea name="allowedRoots"${dis}>${esc((cfg.allowedRoots || []).join("\n"))}</textarea></label>
-  <label class="f"><span>审阅文件夹<small>字幕、审阅清单(review.json)与影音放这里,主页会列出来,编辑器能直接打开。</small></span><input name="inboxRoot" value="${esc(cfg.inboxRoot ?? "")}"${dis}></label>
-  <label class="f"><span>模型文件夹<small>不填 = 数据夹里的 models。</small>${env("modelsDir")}</span><input name="modelsDir" value="${esc(cfg.modelsDir ?? "")}"${dis}></label>
-  <label class="f"><span>谁能打开<small>想用手机或别的电脑打开时才要改。</small>${env("bind")}</span>
-    <select name="bind"${dis}>${opt("", cfg.bind, localize("默认(只有这台电脑)", lang, true))}${opt("local", cfg.bind, localize("只有这台电脑", lang, true))}${opt("tailscale", cfg.bind, localize("我的 Tailscale 设备", lang, true))}${opt("all", cfg.bind, localize("家里网络上的设备", lang, true))}</select></label>
-  <label class="f"><span>别的设备<small>别的设备要不要先在「设备」页用 6 位码配对。自动 = 只开给 Tailscale 时不用,开给家里的网络时要。</small></span>
-    <select name="devices"${dis}>${opt("", cfg.devices, localize("自动", lang, true))}${opt("trust-tailnet", cfg.devices, localize("Tailscale 设备不用配对", lang, true))}${opt("pair", cfg.devices, localize("每台设备都要配对", lang, true))}</select></label>
-  <label class="f"><span>端口<wbr>${env("port")}</span><input ${num("port")}${dis}></label>
-  <label class="f"><span>额外的地址名<small>用自己的网址打开时填,空格分开。</small></span><input name="allowedHosts" value="${esc((cfg.allowedHosts || []).join(" "))}"${dis}></label>
-</div>
-
-<div class="row"><button class="btn pri" type="submit" id="save">保存</button><span id="msg" class="wait">${waiting ? (ctx.supervised ? t`有改动要重启服务才生效。` : t`有改动要关掉 Linecue 再重新打开才生效。`) : ""}</span>
-  <button class="btn" type="button" id="restart"${waiting && ctx.supervised ? "" : " hidden"}>↻ 现在重启</button></div>
+${saveBar(ctx.conf, ctx.supervised, lang)}
 </form>
-
-<div class="card" style="margin-top:16px">
-  <h2>这台设备</h2><p class="sub">只存在这个浏览器里。</p>
-  <label class="f"><span>通知里显示视频标题<small>关掉后通知只说「有一个任务完成」,锁屏上不露标题。</small></span><input type="checkbox" id="titles"></label>
 </div>
-
-<div class="card">
-  <h2>关于</h2>
-  <p class="note">版本 <code>${esc(version() || "?")}</code>${ctx.supervised ? "" : t` · 出错时不会自动重新启动`}</p>
-  ${ctx.supervised ? t`<div class="row"><button class="btn" type="button" id="again">重启服务</button><span class="note" id="againmsg" role="status">不对劲时可以试试。</span></div>` : ""}
-  ${local ? t`<p class="note">数据夹 <code>${esc(ctx.dataDir)}</code></p>
-  <p class="note">MCP 地址 <code>${esc(mcp.url)}</code> · 密钥 <code id="tok" data-t="${esc(mcp.token)}">••••••••</code> <button class="btn" type="button" id="showtok">显示</button></p>` : t`<p class="note">数据夹与 MCP 密钥只在运行 Linecue 的电脑上显示。</p>`}
-</div>
-</div>
-${script(lang)}` });
+${formScript(lang)}${script(lang)}` });
   }
 
   // -> Response or null
@@ -180,7 +162,8 @@ ${script(lang)}` });
     if (p === "/api/settings/restart" && req.method === "POST") {
       if (!ctx.supervised) throw new Problem("no_watchdog");
       ctx.requestRestart("settings changed");
-      return Response.json({ ok: true, busy: ctx.busy() });
+      const port = ctx.conf.pending().includes("port") ? ctx.conf.saved().port ?? TABLE.port.default : undefined;   // the page must look for us there
+      return Response.json({ ok: true, busy: ctx.busy(), port, was: ctx.conf.get("port") });
     }
     if (p === "/api/settings/ytdlp" && req.method === "POST") {
       let r;
@@ -195,34 +178,6 @@ ${script(lang)}` });
 
 const CLIENT = `(() => {
   const $ = (id) => document.getElementById(id);
-  const f = $("f"), msg = $("msg");
-  const say = (s, ok) => { msg.textContent = s; msg.className = ok ? "ok" : "err"; };
-  const initial = {};
-  for (const el of f.elements) if (el.name) initial[el.name] = el.value;
-  f.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const changes = {};
-    for (const el of f.elements) if (el.name && !el.disabled && el.value !== initial[el.name]) changes[el.name] = el.value;
-    if (!Object.keys(changes).length) return say("没有改动。", true);
-    $("save").disabled = true;
-    try {
-      const r = await fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes }) });
-      const j = await r.json();
-      if (!j.ok) return say(j.error || "保存失败", false);
-      for (const k of j.changed) initial[k] = f.elements[k].value;
-      if (!j.changed.length) return say("没有改动。", true);
-      say(!j.restart ? "已保存,马上生效。" : j.supervised ? "已保存。有改动要重启服务才生效。" : "已保存。有改动要关掉 Linecue 再重新打开才生效。", true);
-      $("restart").hidden = !(j.restart && j.supervised);
-    } catch (err) { say("保存失败:" + err.message, false); }
-    finally { $("save").disabled = false; }
-  });
-  $("restart").addEventListener("click", async () => {
-    $("restart").disabled = true;
-    const r = await fetch("/api/settings/restart", { method: "POST" }).then((x) => x.json()).catch(() => ({ ok: false }));
-    if (!r.ok) { say(r.error || "重启失败", false); $("restart").disabled = false; return; }
-    say(r.busy ? "有任务在跑:跑完后自动重启。" : "正在重启…", true);
-    if (!r.busy) setTimeout(function wait() { fetch("/healthz").then(() => location.reload(), () => setTimeout(wait, 1500)); }, 2500);
-  });
   if ($("again")) $("again").addEventListener("click", async () => {
     const b = $("again"), tell = (s) => { $("againmsg").textContent = s; };
     b.disabled = true;

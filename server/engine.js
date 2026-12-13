@@ -159,14 +159,14 @@ export function depProblems(lang = serverLang()) {
 export async function healthList(lang, supervised, oldWatchdog) {
   const t = L(lang), out = conf.problems(lang).map((p) => ({ sev: p.sev, label: t`设置`, detail: p.msg }));
   const w = whisperExe();
-  out.push(w ? { sev: w.gpu ? "ok" : "warn", label: "Whisper", detail: w.gpu ? t`显卡加速` : t`没有用显卡(较慢)` }
+  out.push(w ? { key: "whisper", sev: w.gpu || !hasNvidia() ? "ok" : "warn", label: "Whisper", detail: w.gpu ? t`显卡加速` : t`没有用显卡(较慢)` }
              : { sev: "bad", label: "Whisper", detail: t`找不到` });
   let ms = [];
   try { ms = models(); } catch {}
   out.push({ sev: ms.length ? "ok" : "bad", label: t`模型`, detail: ms.length ? ms.join(" · ") : t`没有` });
   out.push({ sev: hasFf(ffmpegDir()) ? "ok" : "bad", label: "ffmpeg", detail: hasFf(ffmpegDir()) ? t`有` : t`缺少` });
   const yv = existsSync(YTDLP) ? await ytdlpVersion() : null;
-  out.push({ sev: yv ? "ok" : "bad", label: "yt-dlp", detail: yv || t`缺少` });
+  out.push({ key: "ytdlp", sev: yv ? "ok" : "bad", label: "yt-dlp", detail: yv || t`缺少` });
   const js = jsRuntimeArgs();
   out.push({ sev: js.length ? "ok" : "warn", label: t`YouTube 验证`, detail: js.length ? String(js[1] || js[0]).split(":")[0] : t`没有(YouTube 下载多半会失败)` });
   for (const f of ENGINE.problems) {

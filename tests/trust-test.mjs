@@ -1,5 +1,6 @@
 // node tests/trust-test.mjs — who is asking (guard.js classifyRequest); no server needed.
 // The addresses are documentation ranges and made-up Tailscale addresses.
+import { serveState } from "../server/tailscale.js";
 import { classifyRequest, isTailscaleIp } from "../guard.js";
 
 let fail = 0;
@@ -45,6 +46,19 @@ eq("no ip", k("", "127.0.0.1:8756"), "other");
 
 eq("ts ip yes", isTailscaleIp("100.64.0.1"), true);
 eq("ts ip no", isTailscaleIp("10.0.0.1"), false);
+
+// the https address: what `tailscale serve status --json` says about us
+const at = (proxy, port = "443", https = true) => ({ TCP: { [port]: https ? { HTTPS: true } : { HTTP: true } }, Web: { ["pc.tail1234.ts.net:" + port]: { Handlers: { "/": proxy ? { Proxy: proxy } : { Path: "C:/site" } } } } });
+const ss = (json, hosts = ["127.0.0.1", "localhost"]) => { const s = serveState(json, 8756, hosts); return [s.state, s.url, s.port].filter(Boolean).join(" "); };
+eq("serve: nothing", ss({}), "off");
+eq("serve: ours", ss(at("http://127.0.0.1:8756")), "on https://pc.tail1234.ts.net 443");
+eq("serve: ours on another port", ss(at("http://localhost:8756", "8443")), "on https://pc.tail1234.ts.net:8443 8443");
+eq("serve: ours at the Tailscale address", ss(at("http://100.101.102.103:8756"), ["100.101.102.103"]), "on https://pc.tail1234.ts.net 443");
+eq("serve: an address we do not listen on", ss(at("http://127.0.0.1:8756"), ["100.101.102.103"]), "taken https://pc.tail1234.ts.net");
+eq("serve: another program", ss(at("http://127.0.0.1:3000")), "taken https://pc.tail1234.ts.net");
+eq("serve: a folder", ss(at("")), "taken https://pc.tail1234.ts.net");
+eq("serve: another program elsewhere", ss(at("http://127.0.0.1:3000", "8443")), "off");
+eq("serve: http only", ss(at("http://127.0.0.1:8756", "80", false)), "off");
 
 if (fail) { console.log(fail + " failed"); process.exit(1); }
 console.log("all passed");

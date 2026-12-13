@@ -28,7 +28,7 @@ How the code is laid out, tested and released. For using Linecue see [the guide]
 | `files.js` | `writeAtomic`: every save goes to a temporary file first and then replaces the old one, so a crash or power cut never leaves half a file |
 | `ui.js` | the look every page shares: colours, fonts, buttons, cards (change a colour here and it changes everywhere). The page shell is `pageShell` in `webapp.js` |
 | `settings-table.json`, `config.js` | every setting in one table (default, limits, environment variable, who may change it, whether it needs a restart), and the code that reads, checks and saves `config.json`. `yt-srt.ps1` reads the same table; `config.example.json` is made from it by `bun scripts/build-config-example.mjs` |
-| `settings.js`, `devices.js` | the Settings page (health checklist, config.json) and the Devices page (pairing other devices) |
+| `settings.js`, `devices.js` | the Settings page and the Devices page (who can open Linecue, pairing). Their shared fields and save bar are `server/settings-form.js`; the https address is `server/tailscale.js` |
 | `webapp.js`, `icons\` | the app manifest and icons, so a browser can install Linecue as an app |
 | `i18n.js`, `i18n-en.tsv` | the English interface: the Chinese text stays in the code, `i18n-en.tsv` gives its English. `bun scripts/i18n-check.mjs` lists Chinese with no English |
 | `mcp.bundle.js` | the MCP endpoint, official SDK bundled in. Source: `mcp\mcp.js` (`cd mcp && bun install && bun run build`) |
@@ -70,6 +70,7 @@ with no English and English that would break a page (quotes, backticks, `< > { }
 - `scripts/i18n-check.mjs`: every Chinese string in the code has an English entry, and no entry is unused.
 - `tests/setup-test.mjs` (Windows): the first-run page and the Start menu program, on a temporary copy that gets stand-in downloads from the test itself. Puts nothing in the Start menu. About a minute.
 - `tests/update-test.mjs` (Windows): updating, going back, a release that does not start, wrong checksums and a swap that was cut off, on a temporary install with its own watchdog and stand-in releases. About 4 minutes.
+- `tests/smoke-test.mjs [zip]` (Windows): the finished download, as a stranger would use it: unpacks the zip, starts it with nothing installed and again as after setup, and opens every page and link in both languages. Without a zip it makes one from the last commit. `scripts/build-release.mjs` runs it on every release. About half a minute.
 - `tests/subtitles-test.mjs`: which subtitle rules hold for which language.
 - `tests/server-test.mjs`: starts the real server on an empty temporary data folder with stand-in tools (`tests/fixtures/stub-tool.mjs`, compiled once into `%TEMP%\yt-srt-test-stub\`; no network, no Whisper). It runs a job from link to subtitles, loads every page in Chinese and English, checks Settings and pairing, the host check, `/mcp`'s key, and that secrets and `cookies.txt` are never served. With Edge installed it also opens every page headless and fails on any console error. Private modules are not loaded: it tests the public core. About 30 seconds.
 

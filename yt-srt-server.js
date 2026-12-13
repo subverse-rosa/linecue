@@ -89,7 +89,7 @@ const GUARD = { bound: bindHost, tailscaleIp: host, machine: os.hostname(), extr
 const DEVICE_MODE = conf.get("devices") ? conf.get("devices")
   : (bindHost === "127.0.0.1" || bindHost === "::1" || (host && bindHost === host)) ? "trust-tailnet" : "pair";
 const devicesUi = createDevices({
-  dataDir: DATA, mode: () => DEVICE_MODE, port: PORT, bindHost, tailscaleIp: host,
+  dataDir: DATA, conf, supervised: SUPERVISED, mode: () => DEVICE_MODE, port: PORT, bindHost, tailscaleIp: host,
   kind: (req) => requestKind(req, web.server),
   client: (req) => requestClient(req, web.server),
   log: (text) => log.info(oneLine(text)),

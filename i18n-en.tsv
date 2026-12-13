@@ -544,9 +544,6 @@ half-width - at line start (use 全角 －)	half-width - at line start (use the 
 再见	receive
 我的 Tailscale 设备	My Tailscale devices
 家里网络上的设备	Devices on my home network
-Tailscale 设备不用配对	Tailscale devices need no pairing
-每台设备都要配对	Every device must be paired
-· 出错时不会自动重新启动	· does not start again after a crash
 重启服务	Restart Linecue
 不对劲时可以试试。	Worth a try when something seems stuck.
 #
@@ -614,54 +611,22 @@ Linecue 这次启动后不会自动恢复,在这里重启会停掉它。请关�
 不是主机名:	Not a host name:␣
 不能在这里改:	Can’t be changed here:␣
 这一项只能在运行 Linecue 的电脑上改:	This can only be changed on the PC running Linecue:␣
-数据夹剩余空间	Free space in the data folder
-不设	Not set
 设置 · Linecue	Settings · Linecue
-运行环境	Environment
-转写要用到的程序与模型。	The programs and models transcription needs.
-常用	General
-在任何一台设备上都能改。保存后马上生效。	Can be changed from any device. Takes effect as soon as you save.
-界面语言	Interface language
-中文/EN 链接只改这台设备的浏览器;这里改的是默认值与 MCP 回答。	The 中文/EN link changes only this browser; this sets the default and the language of MCP answers.
-不设(中文)	Not set (Chinese)
-跟浏览器/系统	Follow the browser/system
-默认登录来源	Usual YouTube sign-in
-新任务预先选中的 YouTube 登录来源。	What new jobs start with.
-保留任务数	Jobs kept
 超过就删掉最旧的任务和它的文件(下次开始新任务时)。	Beyond this, the oldest job and its files are deleted (when the next job starts).
-同时转写	Jobs at once
 显卡够大才调高。	Raise only with a large enough graphics card.
-这台电脑	This PC
-文件夹与网络。保存后要重启服务才生效。	Folders and network. Takes effect after a restart.
-🔒 这些只能在运行 Linecue 的电脑上改(从别的设备改错了可能连不回来)。	🔒 These can only be changed on the PC running Linecue (a wrong value set from another device could lock you out).
-允许的文件夹	Allowed folders
-MCP 与本地文件只能用这些文件夹里的文件。每行一个。	MCP and local files may only use files inside these folders. One per line.
 审阅文件夹	Review folder
 字幕、审阅清单(review.json)与影音放这里,主页会列出来,编辑器能直接打开。	Put subtitles, their review lists (review.json) and media here: the main page lists them and the editor opens them directly.
 模型文件夹	Models folder
 不填 = 数据夹里的 models。	Empty = models in the data folder.
-谁能打开	Who can open it
-想用手机或别的电脑打开时才要改。	Change this only to open Linecue from a phone or another PC.
-默认(只有这台电脑)	Usual (this PC only)
 端口	Port
-额外的地址名	Extra host names
-用自己的网址打开时填,空格分开。	Fill in if you open it at your own address; separate with spaces.
 保存	Save
 ↻ 现在重启	↻ Restart now
-这台设备	This device
-只存在这个浏览器里。	Kept only in this browser.
 通知里显示视频标题	Show video titles in notifications
-关掉后通知只说「有一个任务完成」,锁屏上不露标题。	When off, notifications only say a job finished, so titles don’t show on a lock screen.
-关于	About
 版本	Version
 数据夹	Data folder
-MCP 地址	MCP address
-· 密钥	· key
 显示	Show
 隐藏	Hide
-数据夹与 MCP 密钥只在运行 Linecue 的电脑上显示。	The data folder and MCP key are shown only on the PC running Linecue.
 请求格式不对	Malformed request
-没有改动。	Nothing changed.
 已保存,马上生效。	Saved, and already in effect.
 已保存。有改动要重启服务才生效。	Saved. Some changes take effect after a restart.
 已保存。有改动要关掉 Linecue 再重新打开才生效。	Saved. Some changes take effect after you close Linecue and open it again.
@@ -681,13 +646,9 @@ config.json 里有一项不能用,没有采用:	A setting in config.json can’t
 更新失败:	Update failed:␣
 一个任务	A job
 # ---- devices page and pairing (devices.js)
-别的设备	Other devices
-别的设备要不要先在「设备」页用 6 位码配对。自动 = 只开给 Tailscale 时不用,开给家里的网络时要。	Whether other devices must first be paired with a 6-digit code on the Devices page. Automatic = not for Tailscale devices, unless Linecue is open to your home network.
-自动	Automatic
 这台设备还没配对。打开 /pair 输入配对码。	This device isn’t paired yet. Open /pair and enter a pairing code.
 配对 · Linecue	Pair · Linecue
 配对这台设备	Pair this device
-在已经能用 Linecue 的设备上打开「设备」页,点「配对新设备」,把 6 位码输入这里。	On a device that can already use Linecue, open the Devices page, click “Pair a new device” and enter the 6-digit code here.
 配对码	Pairing code
 这台设备的名字(例如:手机)	A name for this device (e.g. phone)
 设备名字	Device name
@@ -696,28 +657,12 @@ config.json 里有一项不能用,没有采用:	A setting in config.json can’t
 这台	this one
 改名	Rename
 移除	Remove
-还没有配对的设备。	No paired devices yet.
-要配对	Pairing required
-:这台电脑以外的设备,要先配对才能用。	: devices other than this PC must be paired before they can use it.
 只有这台电脑	This PC only
-:Linecue 只在这台电脑上监听。要让手机或另一台电脑用,到「设置 → 谁能打开」改。	: no other device can open Linecue. To use it from a phone or another PC, change Settings → Who can open it.
-信任 Tailscale	Trusting Tailscale
-:你的 Tailscale 设备直接能用,不用配对;其他来源(家里网络、隧道、Funnel)要先配对。要更严,到「设置 → 别的设备」改。	: your Tailscale devices can use it directly, without pairing; anything else (home network, tunnels, Funnel) must be paired. To be stricter, change Settings → Other devices.
 设备 · Linecue	Devices · Linecue
-谁能用	Who can use it
-配对新设备	Pair a new device
-点下面的按钮得到 6 位码(5 分钟内有效,只能用一次),在新设备上打开下面的地址输入。	Click the button for a 6-digit code (valid 5 minutes, once), then open the address below on the new device and enter it.
 在新设备上打开:	On the new device, open:
-这台设备还没配对,不能配对别的设备。	This device isn’t paired, so it can’t pair others.
 已配对的设备	Paired devices
-名字	Name
 配对于	Paired
 最近使用	Last used
-用 Tailscale 的 https 地址打开,手机和别的电脑才能「安装」Linecue、收到完成通知,安卓手机也才能从别的 app 分享过来。	Phones and other PCs can install Linecue and get notifications only when they open it at a Tailscale https address. Sharing to Linecue from other apps on an Android phone needs it too.
-查看 tailscale serve 状态	Show tailscale serve status
-开启 https 地址	Turn on the https address
-按钮会运行	The button runs
-。关掉:在这台电脑运行	. To turn it off, run on this PC:
 只能在运行 Linecue 的电脑上设定。	Can only be set on the PC running Linecue.
 错太多次了,10 分钟后再试。	Too many wrong tries; try again in 10 minutes.
 没有有效的配对码:在已配对的设备上重新点「配对新设备」。	No valid pairing code: click “Pair a new device” again on a paired device.
@@ -727,12 +672,9 @@ config.json 里有一项不能用,没有采用:	A setting in config.json can’t
 名字不能空白。	The name can’t be empty.
 这台电脑没装 Tailscale。	Tailscale isn’t installed on this PC.
 还剩	Time left␣
-· 配对成功后刷新这页就会看到新设备	· reload this page after pairing to see the new device
-已过期,再点一次产生新码	Expired; click again for a new code
 新名字:	New name:
 移除「	Remove “
 」?它要重新配对才能再用。	”? It will need to be paired again.
-在这台电脑运行 tailscale serve,让你的 Tailscale 设备能用 https 地址打开 Linecue?	Run tailscale serve on this PC, so your Tailscale devices can open Linecue at an https address?
 没有这个网页或文件	There is no such page or file
 服务出错了。详情已写进日志。	Something went wrong in Linecue. The details are in its log.
 拒绝了来自别处的请求	Refused a request from elsewhere
@@ -817,7 +759,6 @@ Whisper 的「耳朵」	What Whisper listens with
 在 GitHub 上看这一版	See this version on GitHub
 查看有没有新版	Look for a new version
 🔒 只能在运行 Linecue 的电脑上更新或退回。	🔒 Updating and going back work only on the PC running Linecue.
-查看新版	Look for new versions
 每天问一次 GitHub 有没有新版。不会自动安装。	Asks GitHub once a day. Never installs by itself.
 每天	Every day
 关掉	Off
@@ -861,3 +802,74 @@ Whisper 的「耳朵」	What Whisper listens with
 安装完成后,任务会列在这里。	Your transcriptions appear here once setup is finished.
 还差一步:下载转写要用的东西,之后就能开始。	One step left: download what transcribing needs, then you can start.
 完成安装	Finish setup
+磁盘空间	Disk space
+GB 可用	GB free
+可以转写了	Ready to transcribe
+可以转写,有一处要看看	Ready to transcribe, with something to check
+有东西要处理	Something needs fixing
+新任务的 YouTube 登录来源	YouTube sign-in for new jobs
+每个任务还可以另外选。	You can still choose another one for each job.
+保留几个任务	Jobs to keep
+同时转写几个	Transcribe at the same time
+语言与通知	Language and notifications
+给每台设备用,也是回答 Claude 时用的语言。右上角的按钮只改这个浏览器。	For every device, and for answers to Claude. The button at the top right changes only this browser.
+跟浏览器一样	Same as the browser
+关掉后锁屏上不露标题。只改这个浏览器。	Turn it off to keep titles off your lock screen. Changes only this browser.
+自动查看新版	Look for new versions
+从 YouTube 下载用的程序。下载失败时先更新它。	The program that downloads from YouTube. Update it first when a download fails.
+进阶	Advanced
+文件夹、连接 Claude、重启	Folders, connecting Claude, restart
+文件夹	Folders
+🔒 只能在运行 Linecue 的电脑上改。	🔒 Can only be changed on the PC running Linecue.
+Claude 可以用的文件夹	Folders Claude may use
+Claude 经 Linecue 只能用这些文件夹里的文件。每行一个。	Through Linecue, Claude can only use files in these folders. One per line.
+连接 Claude(MCP)	Connect Claude (MCP)
+地址	Address
+复制	Copy
+密钥	Key
+🔒 地址与密钥只在运行 Linecue 的电脑上显示。	🔒 The address and key are shown only on the PC running Linecue.
+程序	Program
+开始菜单的图标	Start menu icon
+在已经能用 Linecue 的设备上打开「设备」页,点「拿 6 位码」,再输入这里。	On a device that can already use Linecue, open the Devices page, press “Get a code” and enter it here.
+你的 Tailscale 设备仍能用下面的 https 地址打开。	Your Tailscale devices can still use the https address below.
+在哪里都能用。两边都要装 Tailscale,登录同一个账号。	From anywhere. Both sides need Tailscale, signed in to the same account.
+同一个 Wi-Fi 上的手机和电脑,也包括你的 Tailscale 设备。	Phones and PCs on the same Wi-Fi, and your Tailscale devices too.
+config.json 里写的地址。	The address written in config.json.
+开着	On
+现在关着。	Off now.
+打开	Turn on
+现在打开的是这台电脑上的别的东西。	now opens something else on this PC.
+改成打开 Linecue	Use it for Linecue instead
+运行 Linecue 的电脑没装 Tailscale。	Tailscale is not installed on the PC running Linecue.
+Tailscale 没有回应。看看它有没有打开、有没有登录。	Tailscale does not answer. Check that it is running and signed in.
+谁能打开 Linecue	Who can open Linecue
+Tailscale 没有打开,所以现在只有这台电脑能用。打开 Tailscale,再重启 Linecue。	Tailscale was not running, so only this PC can open Linecue now. Start Tailscale, then restart Linecue.
+要不要 6 位码	Ask for a 6-digit code
+推荐 = 只开给 Tailscale 设备时不用;开给家里的网络时每台都要。	Recommended: Tailscale devices need none. If you choose your home network, every device needs one, once.
+我的 Tailscale 设备不用	Not for my Tailscale devices
+每台设备都要	For every device
+加一台设备	Add a device
+在那里输入 6 位码:	Enter a 6-digit code there:
+你的 Tailscale 设备马上就能用。如果它要 6 位码,在这里拿:	Your Tailscale devices can start right away. If it asks for a 6-digit code, get one here:
+拿 6 位码	Get a code
+现在只有这台电脑能打开 Linecue。要加设备,先在上面选谁能打开,保存,再重启。	Only this PC can open Linecue now. To add a device, first choose above who can open it, save, and restart.
+还没有。	None yet.
+不用 6 位码的 Tailscale 设备不会列在这里。	Tailscale devices that need no code are not listed here.
+装成手机 app 与通知	Install on phones and get notifications
+用 Tailscale 的 https 地址打开,别的设备才能「安装」Linecue、收到完成通知,安卓手机也才能从别的 app 分享过来。	Other devices can install Linecue and get notifications only at a Tailscale https address. Sharing to Linecue on an Android phone needs it too.
+端口、自己的网址	Port, your own web address
+别的程序占用了才要改。	Change it only if another program uses this one.
+自己的网址	Your own web address
+用自己的域名打开 Linecue 时,把域名填在这里。空格分开。	If you open Linecue at your own domain, write the domain here. Separate several with spaces.
+这个码不能再用了。	This code no longer works.
+,只能用一次	, works once
+配对好了	is paired
+让你的 Tailscale 设备能用 https 地址打开 Linecue?(运行 tailscale serve)	Let your Tailscale devices open Linecue at an https address? (Runs tailscale serve)
+关掉 https 地址?用它打开 Linecue 的设备会打不开。	Turn off the https address? Devices that use it can no longer open Linecue.
+不改了	Undo
+有改动还没保存。	You have unsaved changes.
+服务没有在这个地址回来。在运行 Linecue 的电脑上从开始菜单打开 Linecue。	Linecue did not come back at this address. Open it from the Start menu on the PC running it.
+✓ 已复制	✓ Copied
+没有复制成	Not copied
+转写任务	Transcribing
+家里的网络	home network

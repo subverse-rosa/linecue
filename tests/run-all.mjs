@@ -17,6 +17,7 @@ const steps = [
   ["setup", ["tests/setup-test.mjs"]],
   ["update", ["tests/update-test.mjs"]],
   ["server", ["tests/server-test.mjs"]],
+  ["smoke", ["tests/smoke-test.mjs"]],
 ];
 let failed = [];
 for (const [name, args] of steps) {

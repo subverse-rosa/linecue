@@ -48,7 +48,7 @@ Only download what you have the right to use.
 
 ## Good to know
 
-- Only the PC it runs on can open Linecue, unless you change that in Settings. Other devices can then be
+- Only the PC it runs on can open Linecue, unless you change that on the Devices page. Other devices can then be
   [paired with a code](docs/GUIDE.md#other-devices).
 - It goes online to download the video you ask for, its own tools, and, once a day, to ask GitHub whether
   there is a new version. You can switch that check off.

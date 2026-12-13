@@ -178,7 +178,7 @@ do it.
 
 **One job at a time.** large-v3 wants about 3 GB of VRAM, so extra submissions queue
 rather than running in parallel; the UI shows queue position. Raise it with
-*Jobs at once* in Settings if your card can take it.
+*Transcribe at the same time* in Settings if your card can take it.
 
 **Buttons on a job.** **Review** and **Edit** open the subtitles; **↓ .srt** and **↓ Package** save them. Under
 **More** are the version with marks, the original video, transcribing again and deleting. A failed job has
@@ -186,7 +186,7 @@ rather than running in parallel; the UI shows queue position. Raise it with
 
 Deleting a job and *Clear finished* remove its files for good, after asking. Copy what you want to keep first.
 
-**How long jobs are kept.** The newest 40; older ones are removed with their files. Change *Jobs kept* in Settings.
+**How long jobs are kept.** The newest 40; older ones are removed with their files. Change *Jobs to keep* in Settings.
 
 ## When YouTube pushes back
 
@@ -238,11 +238,11 @@ extraction is broken.
 
 ## Other devices
 
-At first only the PC it runs on can open Linecue. Settings → *Who can open it* changes that, and *Other devices*
-below it says which of them must be paired first:
+At first only the PC it runs on can open Linecue. On the Devices page, *Who can open Linecue* changes that (after a
+restart), and *Ask for a 6-digit code* below it says which devices must be paired first:
 
-- **Tailscale devices need no pairing** (what *Automatic* means unless Linecue is open to your home network): they can use it directly at the Tailscale address, or through `tailscale serve` when signed in to your tailnet. Anything else — the home network, a tunnel, Tailscale Funnel — must be paired.
-- **Every device must be paired** (what *Automatic* means when it is open to your home network): any device other than this PC must be paired first. On a device that already works (normally this PC), open Devices → *Pair a new device* for a 6-digit code (5 minutes, once). On the new device open the address shown and enter it. Remove a device on the same page.
+- **Tailscale devices need no pairing** (what *Recommended* means unless Linecue is open to your home network): they can use it directly at the Tailscale address, or through `tailscale serve` when signed in to your tailnet. Anything else — the home network, a tunnel, Tailscale Funnel — must be paired.
+- **Every device must be paired** (what *Recommended* means when it is open to your home network): any device other than this PC must be paired first. On a device that already works (normally this PC), open Devices → *Get a code* for a 6-digit code (5 minutes, once). On the new device open an address shown there and enter it. The page says when the device is paired; rename or remove it there.
 
 Requests through `tailscale serve` or a tunnel never count as this PC (they connect from this PC, but carry proxy headers). If you run another proxy or tunnel on this PC (for example cloudflared), choose pairing: such a proxy could pass on forged headers. A code dies after 5 wrong tries; one address gets 10 wrong tries per 10 minutes. Paired devices are kept in `<data>\devices.json` (only a hash of each device's key).
 
@@ -261,9 +261,8 @@ Browsers install only from a secure address:
 
 - **On the PC running Linecue:** `http://localhost:8756` (or `127.0.0.1`) works as it is.
 - **From another device over Tailscale:** plain `http://100.x.y.z:8756` opens fine but cannot be
-  installed. On the Linecue PC run `tailscale serve` once (or use the button on the Devices page,
-  which fills in the right target), then open the `https://<pc-name>.<tailnet>.ts.net` address it
-  prints. The target must be where Linecue listens:
+  installed. On the Linecue PC press *Turn on* under *Install on phones and get notifications* on the Devices
+  page, then open the `https://<pc-name>.<tailnet>.ts.net` address it shows. The same by hand is `tailscale serve`. The target must be where Linecue listens:
   with `"bind": "tailscale"` it listens only on the Tailscale address, so run
   `tailscale serve --bg http://100.x.y.z:8756`; with `"local"` or `"all"`, `tailscale serve --bg 8756`.
   `tailscale serve --https=443 off` undoes it. On a phone, the browser's **Add to Home screen** does
@@ -296,9 +295,9 @@ programs reading them work in both languages.
 
 ## Settings in config.json
 
-`settings-table.json` lists every setting `config.json` may hold. Language, YouTube sign-in, jobs kept
-and concurrent jobs take effect as soon as they are saved on the Settings page; the rest at the next
-start (the page says when a restart is waiting). Editing `config.json` by hand also needs a restart.
+`settings-table.json` lists every setting `config.json` may hold. Language, YouTube sign-in, jobs to keep,
+jobs at the same time and looking for updates take effect as soon as they are saved on the Settings page; the rest
+(folders there; network on the Devices page) at the next start, and the page says when a restart is waiting. Editing `config.json` by hand also needs a restart.
 
 A value that cannot be used is ignored and reported on the main page and in Settings. For `keepJobs`
 that means no job is deleted. If `config.json` cannot be read at all, the defaults apply (so only
@@ -351,7 +350,7 @@ Running `yt-srt.bat` with no argument shows status.
 
 ## Restarting
 
-**Restart Linecue** is at the bottom of Settings, and works from any device that can open it. If a job is
+**Restart Linecue** is in Settings under *Advanced*, and works from any device that can open it. If a job is
 running it asks whether to interrupt it or to wait. On the PC, `restart.bat` restarts at once,
 also in the middle of a job, and shows the last lines of the error log if Linecue does not come back.
 
@@ -421,7 +420,7 @@ reloads them on boot, so your download links still work after a restart. A job t
 
 Another program, or a second copy of Linecue, is using port 8756 when the log says `EADDRINUSE`. `yt-srt.bat stop`
 stops every copy started from this folder and names the program that still holds the port. You can also choose another
-port in Settings.
+port on the Devices page, under *Advanced*.
 
 ## Using it from Claude (MCP)
 

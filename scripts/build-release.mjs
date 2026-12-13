@@ -1,6 +1,7 @@
 // Make the zip for a GitHub release. Publishes nothing: it prints the commands that would.
 //   bun scripts/build-release.mjs <version> --repo <owner/name> <empty folder outside the repo>
-// Takes the committed files (HEAD) through export-public.mjs, which stops at any personal trace.
+// Takes the committed files (HEAD) through export-public.mjs, which stops at any personal trace, and
+// tries the finished zip with tests/smoke-test.mjs: one that fails is deleted.
 // Makes in the folder:
 //   public\                     what belongs in the public repo
 //   Linecue-<version>.zip       the same without tests and tools, with RELEASE.json: the repo, the
@@ -41,6 +42,8 @@ if (import.meta.main) {
   const e = Bun.spawnSync([process.execPath, join(import.meta.dir, "export-public.mjs"), pub], { stdout: "inherit", stderr: "inherit" });
   if (e.exitCode) process.exit(e.exitCode);
   const { zip, files } = pack(pub, { version, repo, out });
+  const t = Bun.spawnSync([process.execPath, join(import.meta.dir, "..", "tests", "smoke-test.mjs"), zip], { stdout: "inherit", stderr: "inherit" });
+  if (t.exitCode) { rmSync(zip); console.log("the zip does not work as it should; deleted"); process.exit(1); }
   console.log(`${zip}  (${files} files)`);
   console.log(`To publish, once public\\ is what ${repo} has on its main branch:`);
   console.log(`  gh release create v${version} "${zip}" --repo ${repo} --title "Linecue ${version}" --notes-file <what is new.md>`);

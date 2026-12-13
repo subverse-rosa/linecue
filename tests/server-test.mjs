@@ -363,6 +363,12 @@ async function main() {
   ok("settings: network only on this PC", remote.status === 400 && (await remote.text()).includes("port"));
   const shown = await (await fetch(U + "/settings", { headers: TAILNET })).text();
   ok("settings: key hidden from other devices", !shown.includes(token) && shown.includes("🔒"));
+  const dev = async (h = {}) => (await fetch(U + "/devices", { headers: { cookie: "ytsrt_lang=en", ...h } })).text(), devHere = await dev(), devThere = await dev(TAILNET);
+  ok("devices page: who can open it is here, not in Settings", /name="bind" value="local" checked>/.test(devHere) && devHere.includes('name="port"') && !/name="(bind|devices|port|allowedHosts)"/.test(shown));
+  ok("devices page: only this PC may change it", devThere.includes("🔒") && (devThere.match(/name="(bind|devices|port|allowedHosts)"[^>]*/g) || []).every((x) => x.includes(" disabled")) && !/id="ts(on|off)"/.test(devThere));
+  ok("devices page: no code offered while nothing else can open it", devHere.includes("Only this PC can open Linecue now") && !devHere.includes('id="mk"'));
+  ok("https address: only this PC may switch it", (await (await post("/api/devices/tailscale/off", {}, TAILNET)).json()).code === "this_pc_only");
+  ok("settings: shows what applies, not \"not set\"", /name="keepJobs"[^>]*value="40"/.test(shown) && /name="maxConcurrent"[^>]*value="1"/.test(shown));
   ok("settings: key shown on this PC", (await (await fetch(U + "/settings")).text()).includes(token));
   ok("restart refused without a watchdog", (await post("/api/restart", {})).status === 409);
 
@@ -391,10 +397,14 @@ async function main() {
   ok("pair: code is 6 digits", /^\d{6}$/.test(c1));
   for (let i = 0; i < 5; i++) await pair(c1 === "000000" ? "111111" : "000000");
   ok("pair: code dies after 5 wrong tries", (await pair(c1)).status === 400);
-  const c2 = await mk();
+  const made = await (await post("/api/devices/code", {})).json(), c2 = made.code;
+  const became = async (id = made.id) => { const j = await (await fetch(U + "/api/devices/code?id=" + id)).json(); return j.state + " " + j.name; };
+  ok("pair: the page can ask what became of a code", (await became()) === "waiting " && (await became("0")) === "ended ");
+  ok("pair: but an unpaired device may not", (await fetch(U + "/api/devices/code?id=" + made.id, { headers: OTHER })).status === 401);
   const good = await pair(c2, "test phone");
   const cookie = (good.headers.get("set-cookie") || "");
   ok("pair: right code pairs", good.status === 200);
+  ok("pair: the page hears which device it was", (await became()) === "used test phone", await became());
   ok("pair: cookie is HttpOnly", /HttpOnly/i.test(cookie) && /SameSite=Lax/i.test(cookie));
   const tok = (cookie.match(/ytsrt_dev=([^;]+)/) || [])[1] || "";
   const stored = readFileSync(join(DATA, "devices.json"), "utf8");
