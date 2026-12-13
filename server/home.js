@@ -1,11 +1,13 @@
 // home.js — the main page: the form for a new job, the review inbox and the job list.
+import os from "node:os";
 import { L } from "../i18n.js";
 import { pageScript, pageShell } from "../webapp.js";
 import { ESC_JS, esc } from "../ui.js";
 import { MEDIA_EXT } from "./uploads.js";
 import { ENGINE, bestModel, cookieLabel, defaultCookies, dtwPreset, models, whisperExe } from "./engine.js";
 
-export function homePage(lang) {
+// local: opened on the PC that does the work. Elsewhere the page names that PC.
+export function homePage(lang, local) {
   const tp = L(lang);
   const ms = models();
   const w = whisperExe();
@@ -17,7 +19,9 @@ export function homePage(lang) {
   const cookieOpts = cookieChoices.map(([v, label]) =>
     tp`<option value="${v}"${v === defaultCookies() ? " selected" : ""}>${esc(label)}</option>`).join("");
   const bare = !w || !ms.length;                     // setup is not finished: the banner says so
-  const engine = bare ? "" : (w.gpu ? tp`<span class="st ok">显卡加速</span>` : tp`<span class="st warn">没有用显卡(较慢)</span>`);
+  const pc = esc(os.hostname());
+  const where = local ? (w?.gpu ? tp`用这台电脑的显卡` : tp`用这台电脑,没有用显卡(较慢)`) : (w?.gpu ? tp`运行在 <b>${pc}</b> · 显卡加速` : tp`运行在 <b>${pc}</b> · 没有用显卡(较慢)`);
+  const engine = bare ? "" : `<span class="st ${w.gpu ? "ok" : "warn"}">${where}</span>`;
 
   return pageShell({ lang, bar: "jobs", title: "Linecue", css: `
   .wrap{max-width:840px;margin:0 auto;padding:28px 20px 0}
@@ -148,7 +152,7 @@ export function homePage(lang) {
     <input type="text" id="url" placeholder="贴上 YouTube 链接…" autocomplete="off" spellcheck="false">
     <button class="go" id="go">开始转写</button>
   </div>
-  <div class="drop"><label class="btn"><input type="file" id="pick" multiple accept="video/*,audio/*,${MEDIA_EXT.map((e) => "." + e).join()}"><span>选影音文件…</span></label><span>或把文件拖到这一页。文件会传到运行 Linecue 的电脑上转写。</span></div>
+  <div class="drop"><label class="btn"><input type="file" id="pick" multiple accept="video/*,audio/*,${MEDIA_EXT.map((e) => "." + e).join()}"><span>选影音文件…</span></label><span>${local ? tp`或把文件拖到这一页,就在这台电脑上转写。` : tp`或把文件拖到这一页。文件会传到 <b>${pc}</b> 上转写。`}</span></div>
   <div id="ups"></div>
   <div class="note" id="note"></div>
   <div class="row">

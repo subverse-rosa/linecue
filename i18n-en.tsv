@@ -767,7 +767,14 @@ Tailscale 没有照做	Tailscale did not do it
 运行 Linecue 的电脑磁盘空间不够	The PC running Linecue does not have enough free disk space
 读不出这个文件里的声音:可能没有声音、已经损坏,或不是影音文件。	Could not read any sound from this file: it may have no sound, be damaged, or not be a media file.
 选影音文件…	Choose media files…
-或把文件拖到这一页。文件会传到运行 Linecue 的电脑上转写。	or drop them on this page. They are sent to the PC running Linecue and transcribed there.
+或把文件拖到这一页,就在这台电脑上转写。	or drop them on this page. They are transcribed on this PC.
+或把文件拖到这一页。文件会传到	or drop them on this page. They are sent to
+上转写。	and transcribed there.
+用这台电脑的显卡	Using this PC’s graphics card
+用这台电脑,没有用显卡(较慢)	Using this PC, without a graphics card (slower)
+运行在	Running on
+· 显卡加速	· graphics card
+· 没有用显卡(较慢)	· no graphics card (slower)
 上传中…	Uploading…
 这不是影音文件:	Not a video or audio file:␣
 连接断了,正在重试…	Connection lost, trying again…

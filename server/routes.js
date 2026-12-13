@@ -318,7 +318,7 @@ export function createHandler(ctx) {
     ["GET",  "/",                ({ req, query, lang }) => {
       // nothing to transcribe with yet: on this PC, start at the setup page
       if (!query.has("later") && setupNeeded() && isLocalRequest(req, ctx.server())) return new Response(null, { status: 302, headers: { location: "/setup", ...NO_STORE.headers } });
-      return html(homePage(lang));
+      return html(homePage(lang, isLocalRequest(req, ctx.server())));
     }],
     ["GET",  "/healthz",         healthz],
     ["GET",  "/api/status",      status],

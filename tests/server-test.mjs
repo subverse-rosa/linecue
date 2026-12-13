@@ -16,7 +16,7 @@
 import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, linkSync, copyFileSync, rmSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { ERRORS } from "../errors.js";
 import { BURST, MAX_PAGES_EACH, MAX_QUEUE, MAX_UPLOAD, SMALL, SUBTITLES, UPLOAD_PART } from "../limits.js";
 import { stubTool } from "./fixtures/stub.mjs";
@@ -374,6 +374,12 @@ async function main() {
   ok("other: API refused", (await fetch(U + "/api/status", { headers: OTHER })).status === 401);
   for (const p of ["/manifest.webmanifest", "/icons/icon-192.png", "/sw.js", "/healthz", "/pair"])
     ok("other: open " + p, (await get(p, OTHER)).status === 200);
+  {
+    const pc = `<b>${hostname()}</b>`, home = async (lang, h = {}) => (await (await get("/", { ...h, cookie: "ytsrt_lang=" + lang })).text());
+    const [here, hereEn, away, awayEn] = [await home("zh"), await home("en"), await home("zh", TAILNET), await home("en", TAILNET)];
+    ok("main page here: this PC does the work", /用这台电脑/.test(here) && /on this PC\./.test(hereEn) && !here.includes(pc) && !hereEn.includes(pc));
+    ok("main page elsewhere: names the PC", away.includes("运行在 " + pc + " · ") && away.includes("传到 " + pc + " 上转写") && awayEn.includes("Running on " + pc + " · ") && awayEn.includes("sent to " + pc + " and transcribed there"), awayEn.match(/Running on[^\n]{0,80}/)?.[0]);
+  }
   ok("tailnet via serve: allowed", (await get("/", TAILNET)).status === 200);
   ok("funnel: must pair", (await get("/", { ...TAILNET, "tailscale-funnel-request": "?1" })).status === 302);
   ok("forwarded claim of localhost: must pair", (await get("/", { "x-forwarded-for": "203.0.113.7" })).status === 302);
