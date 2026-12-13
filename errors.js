@@ -33,6 +33,8 @@ export const ERRORS = {
   job_ended:         [409, "这个任务已经结束了"],
   queue_full:        [409, "排队的任务太多了,等一些跑完再加"],
   not_a_link:        [400, "这看起来不是链接,请贴完整的 YouTube 网址。"],
+  is_playlist:       [400, "这是整个播放清单或频道,不是一个视频。"],
+  bad_playlist:      [400, "读不到这个播放清单"],
   no_models:         [400, "没有 Whisper 模型。到「设置」里的安装页下载。"],
   no_report:         [404, "这个任务没有复查数据"],
   not_srt:           [400, "这个文件不是 .srt 字幕"],
@@ -48,6 +50,7 @@ export const ERRORS = {
   empty_srt:         [400, "字幕是空的或格式不对,没有保存"],
   no_review:         [404, "这个审阅会话不存在或已失效"],
   bad_review:        [400, "打不开这份审阅清单"],
+  saved_elsewhere:   [409, "这份字幕在别处存过新的一版,没有保存"],
   would_overwrite:   [400, "会覆盖原来的字幕,没有保存"],
 
   // settings

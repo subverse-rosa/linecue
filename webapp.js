@@ -125,10 +125,12 @@ const BAR_JS = `(() => {
   bellState();
   async function notify(j) {
     if (!on()) return;
-    const ok = j.state === "done";
-    const name = localStorage.getItem("ytsrt_notify_titles") === "0" ? "一个任务" : (j.title || j.id);
-    const opt = { body: name + (ok ? " — 转写完成" : " — 转写失败"), icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png", tag: "job-" + j.id, data: { url: ok && j.report ? "/report/" + j.id : "/" } };
+    const ok = j.state === "done", b = j.batch, hide = localStorage.getItem("ytsrt_notify_titles") === "0";
+    if (b && b.left) return;                              // videos added together: one message, at the end
+    const body = b ? (hide || !b.title ? "一批视频" : b.title) + " — " + "完成 " + b.done + (b.failed ? " · 失败 " + b.failed : "")
+      : (hide ? "一个任务" : (j.title || j.id)) + (ok ? " — 转写完成" : " — 转写失败");
+    const opt = { body, icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png", tag: "job-" + (b ? b.id : j.id), data: { url: ok && !b && j.report ? "/report/" + j.id : "/" } };
     try { if (reg && reg.showNotification) await reg.showNotification("Linecue", opt); else new Notification("Linecue", opt); } catch (e) {}
   }
   let seen = null;

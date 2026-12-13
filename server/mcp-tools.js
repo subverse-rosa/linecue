@@ -10,7 +10,8 @@ import { Problem } from "../errors.js";
 import { DATA, JOBS_DIR, RUN_DIR, baseUrl, serverLang, tm } from "./env.js";
 import { YTDLP, defaultCookies, models, resolveModel, ytdlpVersion } from "./engine.js";
 import { ROOTS, guardPath } from "./access.js";
-import { enqueue, hasReport, jobError, jobSummary, jobs, newJob, queue, recentJobs } from "./jobs.js";
+import { enqueue, hasReport, jobError, jobSummary, jobs, leaving, newJob, queue, recentJobs } from "./jobs.js";
+import { isPlaylist, readPlaylist } from "./playlist.js";
 import { findMedia, outPaths, reviewItems, rvSessions, saveRv, stemOf } from "./reviews.js";
 
 const stateName = (s) => ({ done: tm`完成`, error: tm`失败`, running: tm`处理中`, queued: tm`排队中`, cancelled: tm`已取消` })[s] || s;
@@ -22,6 +23,7 @@ function jobOut(j) {
     job_id: j.id, state: j.state, 状态: stateName(j.state),
     phase: j.phase ? phaseName(j.phase) : null, progress: j.progress,
     title: j.title, source: j.url || j.upload || j.file || null, model: j.model, language: j.lang,
+    kept: !!j.kept, deleted_by_next_job: leaving().includes(j),
     dtw: !!j.dtw, dtw_preset: j.dtwPreset || null,
     started: j.started ? new Date(j.started).toISOString() : null,
     finished: j.finished ? new Date(j.finished).toISOString() : null,
@@ -59,6 +61,7 @@ async function updateYtdlp() {
 export const mcpTools = {
   async transcribe_url({ url, model, language, dtw }) {
     if (!/^https?:\/\//i.test(String(url || ""))) throw new Error(tm`这不是网址:` + url);
+    if (isPlaylist(url)) throw new Error(tm`这是整个播放清单或频道。先用 read_playlist 列出里面的视频,再逐个转写。`);
     const job = addJob({ url: String(url).slice(0, 2000), model: resolveModel(model), lang: language || "zh",
       cookies: defaultCookies(), captions: false, dtw: dtw !== false, via: "mcp" });
     enqueue(job);
@@ -135,7 +138,20 @@ export const mcpTools = {
   update_ytdlp: () => (updating ??= updateYtdlp().finally(() => { updating = null; })),
 };
 // Tools from private modules (modules.js): { name, run(args), describe(lang) }.
-export const extraTools = [];
+// read_playlist is here too: mcp.bundle.js need not be built again for it.
+export const extraTools = [{
+  name: "read_playlist",
+  run: async ({ url }) => {
+    if (!/^https?:\/\//i.test(String(url || ""))) throw new Error(tm`这不是网址:` + url);
+    const r = await readPlaylist(String(url), defaultCookies(), serverLang());
+    const seen = new Map([...jobs.values()].filter((j) => j.state === "done").map((j) => [String(j.url).match(/[?&]v=([\w-]{11})/)?.[1], j.id]));
+    return { ok: true, title: r.title, more: r.more, videos: r.items.map((v) => ({ url: v.url, title: v.title, seconds: v.sec, unavailable: v.off || null, done_job_id: seen.get(v.id) || null })),
+      说明: tm`共 ${r.items.length} 个视频,还没有开始转写。要转写的逐个交给 transcribe_url。` };
+  },
+  describe: (lang) => ({ title: localize("列出播放清单", lang, true),
+    description: localize("列出 YouTube 播放清单或频道里的视频(标题、长度、是否已转写过),不下载。之后用 transcribe_url 逐个转写要的视频。", lang, true),
+    input: { url: { type: "string", description: localize("播放清单或频道的网址", lang, true) } } }),
+}];
 // The tool descriptions are in the server's language, so a language change needs a new handler.
 let mcp = { lang: "", handle: null };
 export function mcpHandle(req) {

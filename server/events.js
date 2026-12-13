@@ -1,7 +1,7 @@
 // events.js — GET /api/events: one open connection per page that says when something changes
 // (Server-Sent Events), so pages do not have to keep asking.
 //
-//   status  { running, queued, jobs: [{ id, title, state, report }] }   every page (the top bar)
+//   status  { running, queued, jobs: [{ id, title, state, report, batch }] } every page (the top bar)
 //   jobs    { order: [id], jobs: [only those that changed] }            with ?jobs=1 (the main page)
 //   health  { restartPending, restartReason, problems, setup, update }  with ?jobs=1
 //   beat    {}                                                          every 15 s
@@ -9,7 +9,7 @@
 // different from what that page already has. The beat lets a page notice a dead connection, and
 // each beat looks again, for changes made outside the server (a file added to bin\, say).
 import { basename } from "node:path";
-import { active, hasReport, jobError, jobSummary, onChange, queue, recentJobs, restartPending, restartReason } from "./jobs.js";
+import { active, batchOf, hasReport, jobError, jobSummary, leaving, onChange, queue, recentJobs, restartPending, restartReason } from "./jobs.js";
 import { depProblems } from "./engine.js";
 import { setupNeeded } from "./setup.js";
 import { updateNews } from "./update.js";
@@ -25,13 +25,19 @@ const SOON = 40;         // for a change someone is waiting to see
 const MAX_WAITING = 100; // messages a page may fall behind by before it is cut off (it reconnects)
 
 // ---- what is sent; /api/status, /api/jobs and /healthz give the same
+// The jobs a page must see ending, to say so: what runs, what is next, and what ended last.
+function watched() {
+  const all = recentJobs(), next = new Set(queue.slice(0, 10)), ended = all.filter((j) => j.state !== "queued" && j.state !== "running");
+  const last = new Set(ended.sort((a, b) => (b.finished || 0) - (a.finished || 0)).slice(0, 30));
+  return all.filter((j) => j.state === "running" || next.has(j) || last.has(j));
+}
 export const statusView = () => ({ running: active, queued: queue.length,
-  jobs: recentJobs().slice(0, 30).map((j) => ({ id: j.id, title: j.title, state: j.state, report: hasReport(j) })) });
-export const jobsView = (lang) => recentJobs().map((j) => ({
+  jobs: watched().map((j) => ({ id: j.id, title: j.title, state: j.state, report: hasReport(j), batch: batchOf(j) || undefined })) });
+export const jobsView = (lang, next = new Set(leaving())) => recentJobs().map((j) => ({
   id: j.id, url: j.url, file: j.upload || (j.file ? basename(j.file) : null), title: j.title, state: j.state, engine: j.engine,
-  phase: j.phase, progress: j.progress, started: j.started, finished: j.finished,
+  phase: j.phase, progress: j.progress, started: j.ran || j.started, finished: j.finished,
   error: jobError(j, lang), askLogin: !!j.askLogin && j.state === "error", queuePos: j.state === "queued" ? queue.indexOf(j) + 1 : 0,
-  report: hasReport(j),
+  report: hasReport(j), batch: j.batch ? { title: j.batch.title, n: j.batch.n, of: j.batch.of } : undefined, kept: !!j.kept, leaving: next.has(j),      // leaving: the next job deletes it
   lowN: j.lowN ?? null, sum: jobSummary(j),
   log: j.state === "done" ? [] : j.log.slice(-30),       // a finished job's log is not shown
 }));

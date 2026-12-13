@@ -13,6 +13,7 @@ How the code is laid out, tested and released. For using Linecue see [the guide]
 | `yt-srt.ps1` | all the logic, including the watchdog |
 | `yt-srt-server.js` | starts the server; its parts are in `server\` |
 | `server\routes.js`, `router.js` | every address the server answers, in one table, behind one entrance that checks the host, the device and the language first |
+| `server\playlist.js` | reading what is in a playlist or channel |
 | `server\jobs.js`, `pipeline.js` | the job list and queue; one job from link to subtitles |
 | `server\events.js` | `/api/events`: tells the open pages when something changes, over one connection per page |
 | `server\engine.js` | whisper, the models, ffmpeg, yt-dlp, the login sources, and the checks that report what is missing |

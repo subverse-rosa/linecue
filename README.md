@@ -37,7 +37,7 @@ To update, press the button in Settings when a new version is announced there. T
 
 ## Use it
 
-1. Paste a YouTube link, or drop a video or audio file on the page, and press **Transcribe**.
+1. Paste a YouTube link, several, or a playlist, or drop a video or audio file on the page, and press **Transcribe**.
 2. When it is done, open **Review** to go through the doubtful words, or **Edit** to correct everything.
 3. Download the `.srt`.
 

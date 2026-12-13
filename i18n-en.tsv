@@ -104,7 +104,7 @@ review.json 不是合法 JSON:	review.json is not valid JSON:␣
 显卡加速	Using the graphics card
 没有用显卡(较慢)	Without a graphics card (slower)
 视频和录音 → 字幕	Video and audio → subtitles
-贴上 YouTube 链接…	Paste a YouTube link…
+贴上 YouTube 链接,可以一次贴多个,也可以贴播放清单…	Paste YouTube links or a playlist…
 开始转写	Transcribe
 模型	Model
 语言	Language
@@ -134,7 +134,7 @@ YouTube 登录来源	YouTube sign-in
 提交中…	Sending…
 无法开始这个任务	Couldn’t start this job
 删除这个任务和它的字幕文件?\\n\\n	Delete this job and its subtitle files?\\n\\n
-清除所有已结束的任务(包括已完成的字幕和复查记录)?	Clear all finished jobs (including finished subtitles and review records)?
+清除所有已结束的任务(包括已完成的字幕和复查记录)?标了「保留」的会留下。	Clear all finished jobs, including their subtitles and review records? Jobs you marked Keep stay.
 秒	s
 分	min
 分钟前	␣min ago
@@ -612,7 +612,7 @@ Linecue 这次启动后不会自动恢复,在这里重启会停掉它。请关�
 不能在这里改:	Can’t be changed here:␣
 这一项只能在运行 Linecue 的电脑上改:	This can only be changed on the PC running Linecue:␣
 设置 · Linecue	Settings · Linecue
-超过就删掉最旧的任务和它的文件(下次开始新任务时)。	Beyond this, the oldest job and its files are deleted (when the next job starts).
+超过就删掉最旧的任务和它的文件(下次开始新任务时)。标了「保留」的不删,也不算在内。	Beyond this, the oldest job and its files are deleted (when the next job starts). Jobs you marked Keep are never deleted this way, and do not count.
 显卡够大才调高。	Raise only with a large enough graphics card.
 审阅文件夹	Review folder
 字幕、审阅清单(review.json)与影音放这里,主页会列出来,编辑器能直接打开。	Put subtitles, their review lists (review.json) and media here: the main page lists them and the editor opens them directly.
@@ -873,3 +873,60 @@ Tailscale 没有打开,所以现在只有这台电脑能用。打开 Tailscale,�
 没有复制成	Not copied
 转写任务	Transcribing
 家里的网络	home network
+这份字幕后来又在别处存过。	These subtitles were saved somewhere else since.
+已保存。保存时你又改了,请再存一次	Saved. You changed something while it was saving, so save once more
+没有保存	Not saved
+别的页面或设备存过新的一版:	A newer version was saved from another page or device:
+看那一版	Open that version
+存我的	Save mine
+两种都不会丢:看那一版时,你的修改留在这个浏览器里;存我的时,那一版会留备份。	Nothing is lost either way: your changes stay in this browser if you open that version, and that version is backed up if you save yours.
+这个浏览器存不下你的修改,请先下载	This browser has no room to keep your changes. Download them first
+校对后的字幕在别处存过新的一版(	The corrected subtitles were saved somewhere else (
+)。还是要换掉吗?那一版会留备份。	). Replace them anyway? That version is backed up.
+这份字幕在别处存过新的一版,没有保存	These subtitles have a newer version saved somewhere else, so nothing was saved
+不再保留	Stop keeping
+保留这个任务	Keep this job
+不会因为任务太多被删掉	Not deleted when there are too many jobs
+保留着	Kept
+开始下一个任务时会删掉这个任务和它的字幕。	The next job you start will delete this one and its subtitles.
+保留	Keep
+下一个任务会删掉旧任务:	Old jobs the next one will delete:
+一批视频	A group of videos
+· 失败	· failed
+这是整个播放清单或频道,不是一个视频。	This is a whole playlist or channel, not one video.
+读不到这个播放清单	This playlist can’t be read
+YouTube 链接	YouTube links
+正在读播放清单,大约几秒…	Reading the playlist, a few seconds…
+播放清单	Playlist
+个视频	videos
+全选	Select all
+全不选	Select none
+✕ 不要了	✕ Close
+已转写过	already transcribed
+不公开	not public
+还没播完	not over yet
+都标成「保留」(不会因为任务太多被删掉)	Keep them all (not deleted when there are too many jobs)
+已选	Selected
+· 清单太长,只列出前面的	· Long list: only the first ones are shown
+校对后的字幕只能配一个视频,请先拿掉它,或一次只转写一个。	Corrected subtitles go with one video. Remove them, or transcribe one video at a time.
+排队最多	At most
+个,现在还能加:	jobs can wait. Room now for:
+播放清单请单独贴。	Paste a playlist on its own.
+已经转写过、会重新转写的:	Transcribed before, and will be again:
+只转写这一个视频。它也在一个播放清单里:	Only this video will be transcribed. It is also in a playlist:
+从清单里选	choose from the playlist
+先选要转写的视频。	Choose the videos to transcribe first.
+读取中…	Reading…
+开始转写(	Transcribe (
+取消所有排队中的任务?正在转写的会继续。	Cancel all waiting jobs? The one being transcribed goes on.
+排到最前	Do next
+取消排队(	Cancel waiting (
+只看接下来的 3 个	Show only the next 3
+显示另外排队的:	Show the others waiting:
+这是整个播放清单或频道。先用 read_playlist 列出里面的视频,再逐个转写。	This is a whole playlist or channel. List its videos with read_playlist first, then transcribe them one by one.
+个视频,还没有开始转写。要转写的逐个交给 transcribe_url。	videos; nothing is being transcribed yet. Pass each one you want to transcribe_url.
+列出播放清单	List a playlist
+列出 YouTube 播放清单或频道里的视频(标题、长度、是否已转写过),不下载。之后用 transcribe_url 逐个转写要的视频。	Lists the videos in a YouTube playlist or channel (title, length, whether already transcribed) without downloading. Then use transcribe_url for each video wanted.
+播放清单或频道的网址	Link to the playlist or channel
+读不到这个播放清单:可能不存在、是空的,或是私人的。私人的清单要选已登录 YouTube 的来源。	This playlist can’t be read: it may not exist, be empty, or be private. For a private one, choose a YouTube sign-in.
+YouTube 太久没有回应,请再试一次。	YouTube took too long to answer. Try again.

@@ -22,6 +22,17 @@ function silence(file) {
 if (name === "yt-dlp") {
   if (args.includes("--version")) { console.log("2099.01.01"); process.exit(0); }
   if (args.includes("-U")) { console.log("yt-dlp is up to date (2099.01.01)"); process.exit(0); }
+  if (args.includes("--flat-playlist")) {
+    const url = args.at(-1), v = (id, title, more = {}) => ({ id, title, url: "https://www.youtube.com/watch?v=" + id, duration: 61.4, ...more });
+    if (url.includes("gone")) { console.error("ERROR: [youtube:tab] gone: YouTube said: The playlist does not exist."); console.log("null"); process.exit(1); }
+    if (url.includes("robot")) { console.error("ERROR: [youtube:tab] x: Sign in to confirm you're not a bot."); process.exit(1); }
+    const n = +(/many(\d+)/.exec(url) || [])[1] || 0;
+    console.log(JSON.stringify(url.includes("/@") ? { title: "Channel", entries: [{ title: "Channel - Videos", entries: [v("aaaaaaaaaa1", "A talk")] },
+        { title: "Channel - Shorts", entries: [v("aaaaaaaaaa2", "A short", { url: "https://www.youtube.com/shorts/aaaaaaaaaa2" })] }] }
+      : { title: "讲座 <b>系列</b>", entries: n ? Array.from({ length: n }, (_, i) => v("many" + String(i + 1).padStart(7, "0"), "Part " + (i + 1)))
+        : [v("listvideo01", "One"), v("listvideo02", "Two"), v("listvideo01", "One again"), v("listvideo03", "[Private video]", { duration: null }), v("listvideo04", "Soon", { live_status: "is_upcoming" }), null] }));
+    process.exit(0);
+  }
   const tpl = after("-o");
   if (!tpl) { console.error("stub yt-dlp: no -o"); process.exit(2); }
   const jar = after("--cookies");

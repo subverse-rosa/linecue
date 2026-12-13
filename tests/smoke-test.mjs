@@ -179,7 +179,8 @@ async function browser() {
     else if (d.method === "Runtime.consoleAPICalled" && q.type === "error") errs.push(q.args.map((a) => a.value ?? a.description).join(" "));
     else if (d.method === "Log.entryAdded" && q.entry.level === "error") errs.push(q.entry.text + " " + (q.entry.url || ""));
   };
-  const call = (method, params = {}) => new Promise((r) => { waiting.set(++n, r); ws.send(JSON.stringify({ id: n, method, params })); });
+  // a browser that stops answering must not hold up the test for ever
+  const call = (method, params = {}) => new Promise((r, no) => { waiting.set(++n, r); setTimeout(() => no(new Error("Edge did not answer " + method)), 45000).unref(); ws.send(JSON.stringify({ id: n, method, params })); });
   for (const d of ["Runtime", "Log", "Page", "Network"]) await call(d + ".enable");
   return {
     async open(url, lang) {

@@ -36,15 +36,20 @@ export function newJob(fields, keep = null) {
     started: Date.now(), finished: null, error: null, ...fields,
   };
   jobs.set(id, job);
-  // The new job takes one place; others still waiting take none, or a long queue would push out,
-  // and delete, all earlier work.
-  const ended = [...jobs.values()].filter((j) => j.state !== "running" && j.state !== "queued").sort((a, b) => b.started - a.started);
-  for (const old of ended.slice(conf.get("keepJobs") - 1)) {
+  for (const old of leaving()) {
     if (old === keep) continue;
+    log.info(`job ${old.id} deleted, more than ${conf.get("keepJobs")} jobs: ${old.title || old.url || old.file}`);
     jobs.delete(old.id);
     try { rmSync(join(JOBS_DIR, old.id), { recursive: true, force: true }); } catch {}
   }
   return job;
+}
+
+// The jobs the next new one will push out. It takes one place; others still waiting take none, or a
+// long queue would push out, and delete, all earlier work. Those marked Keep take none either.
+export function leaving() {
+  return [...jobs.values()].filter((j) => j.state !== "running" && j.state !== "queued" && !j.kept)
+    .sort((a, b) => b.started - a.started).slice(conf.get("keepJobs") - 1);
 }
 
 // ------------------------------------------------------------- restarting
@@ -62,11 +67,11 @@ export function requestRestart(reason, force = false) {
     log.info(`restart requested: ${reason}`);
   }
   changed();
-  if (force || !busy()) {
+  if (force || !active) {                // those waiting go on after the restart (resumeQueue)
     log.info("exiting for restart — the watchdog will bring it back");
     setTimeout(() => { stopPrograms(); process.exit(0); }, 250);
   } else {
-    log.info(`${active} running / ${queue.length} queued — restarting once idle`);
+    log.info(`${active} running / ${queue.length} queued — restarting between jobs`);
   }
 }
 
@@ -77,7 +82,7 @@ export function stopPrograms() {
 
 export function enqueue(job) {
   queue.push(job);
-  // saved while it waits, so a restart or crash lists it (with Retry) instead of losing it
+  // saved while it waits, so that it goes on after a restart or crash
   try { mkdirSync(join(JOBS_DIR, job.id), { recursive: true }); } catch {}
   saveMeta(job);
   pumpQueue();
@@ -85,7 +90,7 @@ export function enqueue(job) {
 
 export function pumpQueue() {
   // one at a time by default: large-v3 wants ~3 GB of VRAM and two copies will fight
-  while (active < conf.get("maxConcurrent") && queue.length) {
+  while (!restartPending && active < conf.get("maxConcurrent") && queue.length) {
     const job = queue.shift();
     if (job.cancelled) continue;
     active++;
@@ -98,8 +103,7 @@ export function pumpQueue() {
       if (job.pendingDelete) purge(job);
       pumpQueue();
       changed();
-      // queue drained and a restart was deferred — take it now
-      if (restartPending && !busy()) requestRestart(restartReason, true);
+      if (restartPending && !active) requestRestart(restartReason, true);      // it was waiting for this
     });
   }
 }
@@ -112,6 +116,7 @@ export function saveMeta(job) {
       id: job.id, url: job.url, file: job.file, upload: job.upload, maxSeconds: job.maxSeconds, title: job.title, state: job.state,
       engine: job.engine, model: job.model, lang: job.lang,
       cookies: job.cookies, captions: job.captions,
+      kept: job.kept || undefined, batch: job.batch, first: job.first, ran: job.ran,
       started: job.started, finished: job.finished, error: job.error, errorEn: job.errorEn, askLogin: job.askLogin,
       srt: job.srt, lowN: job.lowN, whisperExe: job.whisperExe, gpu: job.gpu,
       gpuName: job.gpuName, whisperSec: job.whisperSec, tc: job.tc, tf: job.tf,
@@ -137,7 +142,7 @@ export function restoreJobs() {
         const rel = String(m.file).split(/[\\/]jobs[\\/]/i).pop();
         if (existsSync(join(JOBS_DIR, rel))) m.file = join(JOBS_DIR, rel);
       }
-      if (m.state === "running" || m.state === "queued") {
+      if (m.state === "running") {
         m.state = "error";
         m.error = m.error || "服务重启时被中断,点重试即可。";
       }
@@ -145,7 +150,27 @@ export function restoreJobs() {
     } catch {}
   }
   found.sort((a, b) => b.started - a.started);
-  for (const m of found.slice(0, conf.get("keepJobs"))) jobs.set(m.id, m);
+  for (const m of found) jobs.set(m.id, m);      // too many: the next new job deletes them, and the page says so first
+  // those marked "do next" first, then in the order they were added
+  queue.push(...found.filter((m) => m.state === "queued").sort((a, b) => (b.first || 0) - (a.first || 0) || a.started - b.started || (a.id < b.id ? -1 : 1)));
+  if (queue.length) log.info(`${queue.length} waiting job(s) go on`);
+}
+
+// A waiting job before all the others.
+export function doNext(job) {
+  const i = queue.indexOf(job);
+  if (i < 0) return false;
+  queue.splice(i, 1); queue.unshift(job);
+  job.first = Date.now();
+  saveMeta(job);
+  return true;
+}
+
+// Jobs added together (a playlist): how far they are. Retried ones are on their own again.
+export function batchOf(job) {
+  if (!job.batch?.id) return null;
+  const all = [...jobs.values()].filter((j) => j.batch?.id === job.batch.id), n = (...s) => all.filter((j) => s.includes(j.state)).length;
+  return { id: job.batch.id, title: job.batch.title, left: n("queued", "running"), done: n("done"), failed: n("error") };
 }
 
 // Windows keeps file handles open for a moment after a kill, so retry the rmdir.
@@ -182,7 +207,9 @@ export function retryJob(old, login) {
     lang: old.lang || "auto",
     cookies: login || old.cookies || defaultCookies(),
     captions: !!old.captions,
-    tc: old.tc, tf: old.tf, dtw: !!old.dtw, file: old.file, upload: old.upload, title: old.upload ? old.title : null, maxSeconds: old.maxSeconds,
+    batch: old.batch && { ...old.batch, id: null },
+    kept: old.state !== "done" && !!old.kept,        // it stands in for the one that did not work
+    tc: old.tc, tf: old.tf, dtw: !!old.dtw, file: old.file, upload: old.upload, title: old.upload || old.batch ? old.title : null, maxSeconds: old.maxSeconds,
   }, old);
   // carry the submit-time inputs (current srt / ledger) over to the new job
   try {

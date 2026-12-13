@@ -180,13 +180,29 @@ do it.
 rather than running in parallel; the UI shows queue position. Raise it with
 *Transcribe at the same time* in Settings if your card can take it.
 
+**A whole playlist, or several links.** Paste a playlist or channel link and press *Transcribe*: Linecue
+lists its videos, you tick the ones you want, and they are done one after another. Videos you already
+transcribed are marked and not ticked. Over 50 videos, nothing is ticked at first. Several separate links can
+be pasted together too. At most 200 jobs can wait, and 500 videos of a playlist are listed. A private
+playlist needs a *YouTube sign-in*. While a long list runs, *Do next* moves a waiting job to the front and
+*Cancel waiting* stops the rest; with notifications on, there is one at the end instead of one per video.
+Waiting jobs go on after a restart.
+
 **Buttons on a job.** **Review** and **Edit** open the subtitles; **↓ .srt** and **↓ Package** save them. Under
 **More** are the version with marks, the original video, transcribing again and deleting. A failed job has
 **Retry**, with the same settings, also after a restart. **Cancel** stops a waiting or running job.
 
 Deleting a job and *Clear finished* remove its files for good, after asking. Copy what you want to keep first.
 
-**How long jobs are kept.** The newest 40; older ones are removed with their files. Change *Jobs to keep* in Settings.
+**How long jobs are kept.** The newest 40; older ones are removed with their files when a
+new job starts. A finished job that is next says so on its card. **More → Keep this job** (or *Keep* on
+that line) protects it: it is then only removed by its own *Delete*, and does not count toward the 40.
+Change *Jobs to keep* in Settings.
+
+**Two devices, one set of subtitles.** If another page or device saved after you opened the editor,
+saving stops and asks: open that version (your changes stay in this browser), or save yours (that
+version is backed up). Earlier versions are in the job's `edits\` folder, or `run\rv-backups\` for
+a review.
 
 ## When YouTube pushes back
 
@@ -412,9 +428,9 @@ left running from this folder.
 ### A restart interrupts a running transcription
 
 Finished jobs survive: each writes a `meta.json` next to its `.srt`, and the server
-reloads them on boot, so your download links still work after a restart. A job that was
+reloads them on boot, so your download links still work after a restart. Waiting jobs go on by themselves. A job that was
 *mid-transcription* when the server died can't be resumed — it comes back marked
-`error: interrupted by a server restart`. Just submit it again.
+`error: interrupted by a server restart`. Click *Retry*.
 
 ## Port already in use
 
@@ -440,6 +456,7 @@ it, edit the value (24+ characters) and restart Linecue. Requests without the ri
 |---|---|
 | `transcribe_url(url, model?, language="zh", dtw=true)` | queue a YouTube URL → `job_id` (no `model` = the best one installed) |
 | `transcribe_file(path, model, language, dtw, max_seconds?)` | queue a local video/audio file in an allowed folder → `job_id` |
+| `read_playlist(url)` | the videos in a playlist or channel: link, title, length, whether already transcribed |
 | `job_status(job_id)` / `list_jobs(limit)` | state, progress, error, review summary, links |
 | `export_job(job_id, dest_dir)` | write the output pack into `dest_dir`; never overwrites (adds ` (2)`) |
 | `open_review(srt_path, review_path?, media_path?)` | start a review session → editor link |

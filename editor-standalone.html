@@ -166,9 +166,10 @@
   #drop .need{font-size:13px;color:var(--warn)}
   body.dragging #drop{display:flex !important;border-color:var(--acc);inset:64px 24px 24px;width:auto;background:color-mix(in srgb,var(--sel) 93%,transparent)}
   body.dragging #drop .big,body.dragging #drop .sub{display:block}
-  #draft{background:var(--warnbg);border:1px solid var(--warn);color:var(--warn);font-size:13px;padding:8px 12px;margin:8px 12px 0;border-radius:8px}
-  #draft button{background:var(--warn);color:var(--onacc);border:0;border-radius:5px;padding:3px 10px;cursor:pointer;font-weight:600}
-  #draft button.g{background:transparent;color:var(--warn);border:1px solid var(--warn)}
+  #draft,#clash{background:var(--warnbg);border:1px solid var(--warn);color:var(--warn);font-size:13px;padding:8px 12px;margin:8px 12px 0;border-radius:8px}
+  #clash .why{display:block;margin-top:6px}
+  #draft button,#clash button{background:var(--warn);color:var(--onacc);border:0;border-radius:5px;padding:3px 10px;cursor:pointer;font-weight:600}
+  #draft button.g,#clash button.g{background:transparent;color:var(--warn);border:1px solid var(--warn)}
   @media (max-width:860px){
     body{display:block;height:auto}
     .main{display:block}
@@ -210,6 +211,7 @@
   <button class="btn pri" id="bdl">↓ 另存 .srt</button>
   <a class="lang" href="editor-standalone.en.html">EN</a>
 </div>
+<div id="clash" role="alert" style="display:none"></div>
 <div id="draft" style="display:none"></div>
 <div class="main">
   <div class="left">
@@ -441,6 +443,7 @@ let subs = [];            // [{start,end,text}]
 let srtName = "", sel = -1, editing = -1, dirty = false, follow = true;
 let lintBy = new Map(), lowMarks = [], onlyIssues = false;
 let hist = [], fut = [];
+let base = "";            // which saved version this page started from (rev, from the server)
 
 function clock(ms, short) {
   ms = Math.max(0, Math.round(ms));
@@ -511,18 +514,18 @@ $("pick2").addEventListener("change", e => { takeFiles([...e.target.files]); e.t
 
 // ---------- drafts (survive a closed tab) ----------
 function draftKey() { return "ytsrt.draft." + (JOB || srtName); }
-function saveDraft() { try { localStorage.setItem(draftKey(), JSON.stringify({ at: Date.now(), name: srtName, subs, rv: rvState() })); } catch (e) {} }
+function saveDraft() { try { localStorage.setItem(draftKey(), JSON.stringify({ at: Date.now(), name: srtName, subs, rv: rvState(), base })); } catch (e) {} }
 function dropDraft() { try { localStorage.removeItem(draftKey()); } catch (e) {} }
 function checkDraft() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(draftKey()) || "null"); } catch (e) {}
   const rvMarks = d && d.rv ? d.rv.filter(x => x.status || x.note).length : 0;
   if (!d || !d.subs || !d.subs.length || (JSON.stringify(d.subs) === JSON.stringify(subs) && !rvMarks)) return;
-  const b = $("draft");
-  b.innerHTML = "\u53D1\u73B0 " + new Date(d.at).toLocaleString() + " \u672A\u4FDD\u5B58\u7684\u4FEE\u6539(" + d.subs.length + " \u6761" + (rvMarks ? ",\u5BA1\u9605\u6807\u8BB0 " + rvMarks + " \u6761" : "") + ")\u3002 " +
+  const b = $("draft"), from = d.base === undefined ? "?" : d.base, newer = (JOB || RV) && base && from !== base;
+  b.innerHTML = "\u53D1\u73B0 " + new Date(d.at).toLocaleString() + " \u672A\u4FDD\u5B58\u7684\u4FEE\u6539(" + d.subs.length + " \u6761" + (rvMarks ? ",\u5BA1\u9605\u6807\u8BB0 " + rvMarks + " \u6761" : "") + ") " + (newer ? "\u8FD9\u4EFD\u5B57\u5E55\u540E\u6765\u53C8\u5728\u522B\u5904\u5B58\u8FC7\u3002 " : "") +
     '<button id="drY">\u6062\u590D</button> <button id="drN" class="g">\u4E22\u5F03</button>';
   b.style.display = "";
-  $("drY").onclick = () => { snap(); subs = d.subs; if (d.rv) { pendingRvDraft = d.rv; restoreRvDraft(); } changed(true); b.style.display = "none"; toast("\u5DF2\u6062\u590D\u8349\u7A3F"); };
+  $("drY").onclick = () => { base = from; snap(); subs = d.subs; if (d.rv) { pendingRvDraft = d.rv; restoreRvDraft(); } changed(true); b.style.display = "none"; toast("\u5DF2\u6062\u590D\u8349\u7A3F"); };
   $("drN").onclick = () => { dropDraft(); b.style.display = "none"; };
 }
 
@@ -987,23 +990,47 @@ function download() {
 }
 // the server's own words for what went wrong, when it answered at all
 const why = async (r, or) => (r && (await r.json().catch(() => ({}))).error) || or;
+// -> the answer, or null when it was not saved (the person has been told)
+let saving = false;
+async function send(path, body) {
+  if (saving) return null;
+  saving = true;
+  const now = () => toSrt() + JSON.stringify(rvState()), sent = now();
+  try {
+    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, base }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (j.code === "saved_elsewhere") { askClash(j); return null; }
+    if (!r || !r.ok) { toast(j.error || "\u4FDD\u5B58\u5931\u8D25,\u8BF7\u68C0\u67E5\u7F51\u7EDC", true); return null; }
+    base = j.rev || ""; $("clash").style.display = "none"; $("draft").style.display = "none";
+    if (now() === sent) { dirty = false; dropDraft(); return j; }
+    saveDraft(); toast("\u5DF2\u4FDD\u5B58\u3002\u4FDD\u5B58\u65F6\u4F60\u53C8\u6539\u4E86,\u8BF7\u518D\u5B58\u4E00\u6B21");          // edited while it was being sent
+    return null;
+  } finally { saving = false; }
+}
+// Another page or device saved after this one was opened: nothing is written until the person chooses.
+function askClash(j) {
+  const b = $("clash"); $("toast").style.display = "none";      // an earlier "saved" must not stand next to this
+  b.innerHTML = "<b>\u6CA1\u6709\u4FDD\u5B58</b> \u00B7 <span>\u522B\u7684\u9875\u9762\u6216\u8BBE\u5907\u5B58\u8FC7\u65B0\u7684\u4E00\u7248:</span> " + new Date(j.at).toLocaleString() + " " +
+    '<button id="clT">\u770B\u90A3\u4E00\u7248</button> <button id="clM" class="g">\u5B58\u6211\u7684</button> <span class="why">\u4E24\u79CD\u90FD\u4E0D\u4F1A\u4E22:\u770B\u90A3\u4E00\u7248\u65F6,\u4F60\u7684\u4FEE\u6539\u7559\u5728\u8FD9\u4E2A\u6D4F\u89C8\u5668\u91CC;\u5B58\u6211\u7684\u65F6,\u90A3\u4E00\u7248\u4F1A\u7559\u5907\u4EFD\u3002</span>';
+  b.style.display = "";
+  $("clT").onclick = () => {
+    saveDraft();
+    if (!localStorage.getItem(draftKey())) return toast("\u8FD9\u4E2A\u6D4F\u89C8\u5668\u5B58\u4E0D\u4E0B\u4F60\u7684\u4FEE\u6539,\u8BF7\u5148\u4E0B\u8F7D", true);
+    dirty = false; location.reload();
+  };
+  $("clM").onclick = () => { base = j.rev; saveToJob(); };
+}
 async function saveReview() {
   if (!subs.length) return;
-  const body = { srt: toSrt(), decisions: buildDecisions() };
-  const r = await fetch("/api/rv/" + RV, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-  if (!r || !r.ok) return toast(await why(r, "\u4FDD\u5B58\u5931\u8D25,\u8BF7\u68C0\u67E5\u7F51\u7EDC"), true);
-  dirty = false; dropDraft();
+  if (!await send("/api/rv/" + RV, { srt: toSrt(), decisions: buildDecisions() })) return;
   $("savestate").textContent = "\u5DF2\u4FDD\u5B58 " + new Date().toLocaleTimeString() + " \u2192 " + RVDATA.outputs.edited;
   toast("\u5DF2\u5199\u56DE\u5B57\u5E55\u6240\u5728\u6587\u4EF6\u5939:" + RVDATA.outputs.edited + " \u548C " + RVDATA.outputs.decisions);
 }
 async function saveToJob() {
   if (RV) return saveReview();
   if (!JOB || !subs.length) return;
-  const r = await fetch("/api/editor/" + JOB, { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ srt: toSrt(), name: outName() }) }).catch(() => null);
-  if (!r || !r.ok) return toast(await why(r, "\u4FDD\u5B58\u5931\u8D25,\u8BF7\u68C0\u67E5\u7F51\u7EDC"), true);
-  const j = await r.json();
-  dirty = false; dropDraft();
+  const j = await send("/api/editor/" + JOB, { srt: toSrt(), name: outName() });
+  if (!j) return;
   $("savestate").textContent = "\u5DF2\u5B58\u56DE\u4EFB\u52A1 " + new Date().toLocaleTimeString() + (j.backup ? "(\u4E0A\u4E00\u7248\u5DF2\u5907\u4EFD)" : "");
   toast("\u5DF2\u5B58\u4E3A\u8FD9\u4E2A\u4EFB\u52A1\u7684\u6821\u5BF9\u540E\u7684\u5B57\u5E55");
 }
@@ -1070,6 +1097,7 @@ async function bootReview() {
   const r = await fetch("/api/rv/" + RV).catch(() => null);
   if (!r || !r.ok) return toast(await why(r, "\u8F7D\u5165\u5BA1\u9605\u4F1A\u8BDD\u5931\u8D25"), true);
   RVDATA = await r.json();
+  base = RVDATA.rev || "";
   if (RVDATA.hasMedia) loadMedia("/rv-media/" + RV, RVDATA.mediaName, RVDATA.isVideo);
   loadSrtText(RVDATA.edited || RVDATA.srt, RVDATA.srtName);
   $("srcnote").textContent = (RVDATA.edited ? "\u8F7D\u5165\u7684\u662F\u4E0A\u6B21\u4FDD\u5B58\u7684 " + RVDATA.outputs.edited : "\u8F7D\u5165 " + RVDATA.srtName) +
@@ -1083,7 +1111,7 @@ async function boot() {
   const r = await fetch("/api/editor/" + JOB).catch(() => null);
   if (!r || !r.ok) return toast(await why(r, "\u8F7D\u5165\u4EFB\u52A1\u5931\u8D25"), true);
   const j = await r.json();
-  lowMarks = j.low || [];
+  lowMarks = j.low || []; base = j.rev || "";
   if (j.hasAudio) loadMedia("/audio/" + JOB, "\u4EFB\u52A1\u97F3\u9891(\u53EF\u62D6\u5165\u539F\u89C6\u9891\u6362\u6210\u753B\u9762)", false);
   if (j.srt) loadSrtText(j.srt, j.srtName);
   $("srcnote").textContent = j.srtFrom === "cur" ? "\u8F7D\u5165\u7684\u662F\u8FD9\u4E2A\u4EFB\u52A1\u7684\u6821\u5BF9\u540E\u7684\u5B57\u5E55" : "\u8F7D\u5165\u7684\u662F\u539F\u59CB\u8F6C\u5199\u5B57\u5E55(\u8FD8\u6CA1\u6709\u6821\u5BF9\u8FC7)";

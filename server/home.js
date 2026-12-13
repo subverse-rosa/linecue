@@ -3,6 +3,9 @@ import os from "node:os";
 import { L } from "../i18n.js";
 import { pageScript, pageShell } from "../webapp.js";
 import { ESC_JS, esc } from "../ui.js";
+import { MAX_QUEUE } from "../limits.js";
+import { conf } from "./env.js";
+import { isPlaylist } from "./playlist.js";
 import { MEDIA_EXT } from "./uploads.js";
 import { ENGINE, bestModel, cookieLabel, defaultCookies, dtwPreset, models, whisperExe } from "./engine.js";
 
@@ -36,10 +39,20 @@ export function homePage(lang, local) {
   .lnkbtn{background:none;border:0;color:var(--dim);font:inherit;font-size:12px;cursor:pointer;padding:3px 6px;margin:0}
   .lnkbtn:hover{color:var(--acc)}
   .card{padding:18px}
-  input[type=text],select{width:100%;background:var(--field);border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:10px 12px;font:inherit}
-  input[type=text]:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--accsoft)}
+  input[type=text],select,#url{width:100%;background:var(--field);border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:10px 12px;font:inherit}
+  input[type=text]:focus,select:focus,#url:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--accsoft)}
   .urlrow{display:flex;gap:10px}
-  .urlrow input{font-size:16px;padding:12px 14px}
+  #url{flex:1;font-size:16px;line-height:1.4;padding:12px 14px;resize:none;overflow:hidden;max-height:170px;display:block}
+  #pl{margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .plh,.plf{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;padding:10px 12px;font-size:13px;color:var(--dim);background:var(--card2)}
+  .plh b{color:var(--fg);font-size:14.5px;flex:1;min-width:180px;overflow-wrap:anywhere}
+  .plh .lnkbtn{font-size:13px;padding:6px 4px;color:var(--acc)}
+  .pll{max-height:330px;overflow:auto;background:var(--field)}
+  .pll label{display:grid;grid-template-columns:auto auto 1fr auto;gap:10px;align-items:baseline;margin:0;padding:8px 12px;font-size:13.5px;color:var(--fg);border-top:1px solid var(--line);cursor:pointer}
+  .pll label:hover{background:var(--hover)} .pll label.off{color:var(--faint);cursor:default}
+  .pll em{font-style:normal;font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pll i{font-style:normal;color:var(--ok);font-size:12.5px;margin-left:8px}
+  .plf label{display:flex;gap:8px;align-items:center;margin:0;font-size:13px}
   .go{background:var(--acc);color:var(--onacc);border:0;border-radius:8px;padding:0 22px;font:700 15px/1 var(--sans);cursor:pointer;white-space:nowrap}
   .go:hover{background:var(--acchi)}.go:disabled{opacity:.5;cursor:default}
   .note{font-size:13px;margin-top:8px;display:none}
@@ -82,6 +95,10 @@ export function homePage(lang, local) {
   .tag.cancelled{color:var(--warn);background:var(--warnsoft)}
   .meta{font-size:12.5px;color:var(--dim);margin-top:3px}
   .errbox{margin-top:10px;background:var(--errsoft);border:1px solid var(--errline);border-radius:8px;padding:9px 12px;font-size:13.5px;color:var(--err)}
+  .goes{font-size:13px;color:var(--warn);margin-top:6px}
+  .goes .lnkbtn{font-size:13px;color:var(--acc);text-decoration:underline}
+  .listhead a{color:var(--warn)}
+  .morew{text-align:center;margin:2px 0 12px} .morew .lnkbtn{font-size:13px;color:var(--acc)}
   .dup{font-size:12px;color:var(--faint);margin-top:6px}
   .bar{height:6px;background:var(--field);border-radius:4px;overflow:hidden;margin-top:10px}
   .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--acc2),var(--acc));transition:width .4s ease}
@@ -149,10 +166,11 @@ export function homePage(lang, local) {
 
 <div class="card" id="new">
   <div class="urlrow">
-    <input type="text" id="url" placeholder="贴上 YouTube 链接…" autocomplete="off" spellcheck="false">
+    <textarea id="url" rows="1" placeholder="贴上 YouTube 链接,可以一次贴多个,也可以贴播放清单…" aria-label="YouTube 链接" autocomplete="off" spellcheck="false" data-limit="${conf.get("keepJobs")}"></textarea>
     <button class="go" id="go">开始转写</button>
   </div>
   <div class="drop"><label class="btn"><input type="file" id="pick" multiple accept="video/*,audio/*,${MEDIA_EXT.map((e) => "." + e).join()}"><span>选影音文件…</span></label><span>${local ? tp`或把文件拖到这一页,就在这台电脑上转写。` : tp`或把文件拖到这一页。文件会传到 <b>${pc}</b> 上转写。`}</span></div>
+  <div id="pl" hidden></div>
   <div id="ups"></div>
   <div class="note" id="note"></div>
   <div class="row">
@@ -219,7 +237,74 @@ syncDtw(true);
 
 function vid(u){ const m = /(?:v=|youtu\\.be\\/|shorts\\/|live\\/)([\\w-]{11})/.exec(u || ""); return m ? m[1] : null; }
 function note(msg, cls){ const n = $("note"); if (!msg) { n.style.display = "none"; return; } n.className = "note " + cls; n.innerHTML = msg; n.style.display = "block"; }
+// ---- several links, or a playlist to choose from
+const isPlaylist = ${isPlaylist};
+const links = () => [...new Set($("url").value.split(/\\s+/).filter(Boolean))];
+const before = (id) => lastJobs.find(j => vid(j.url) === id && (j.state === "done" || j.state === "running" || j.state === "queued"));
+const long = (s) => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? h + ":" + String(m).padStart(2, "0") + ":" + String(Math.floor(s % 60)).padStart(2, "0") : m + ":" + String(Math.floor(s % 60)).padStart(2, "0"); };
+const KEEP = +$("url").dataset.limit;
+let list = null, reading = 0;          // { title, more, items: [{ id, url, title, sec, off, on }] } while choosing
+async function readList(url){
+  const n = ++reading;
+  note("正在读播放清单,大约几秒…", "info"); ready();
+  const r = await post("/api/playlist", {url, cookies:$("cookies").value});
+  if (n !== reading) return;                             // given up, or another one was asked for
+  reading = 0;
+  if (!r.ok) { ready(); note(esc(r.error || "没有成功"), "err"); return; }
+  note(null);
+  list = r;
+  for (const v of r.items) { v.had = !!before(v.id); v.on = !v.off && !v.had && r.items.length <= 50; }
+  list.keep = r.items.length >= KEEP;
+  drawList(); $("pl").scrollIntoView({block:"nearest"});
+}
+function dropList(){ list = null; reading = 0; drawList(); }
+function drawList(){
+  const box = $("pl");
+  box.hidden = !list;
+  if (list) {
+    box.innerHTML = '<div class="plh"><b>' + esc(list.title || "播放清单") + '</b><span><span>' + list.items.length + (list.more ? "+" : "") + '</span> 个视频</span>' +
+      '<button class="lnkbtn" data-do="plall">全选</button><button class="lnkbtn" data-do="plnone">全不选</button><button class="lnkbtn" data-do="pldrop">✕ 不要了</button></div>' +
+      '<div class="pll">' + list.items.map((v, i) => '<label class="' + (v.off ? "off" : "") + '"><input type="checkbox" data-v="' + i + '"' + (v.on ? " checked" : "") + (v.off ? " disabled" : "") + '><em>' + (i + 1) + '</em><span>' +
+        esc(v.title || v.id) + (v.had ? '<i>已转写过</i>' : "") + '</span><em>' + (v.off === "private" ? "不公开" : v.off === "live" ? "还没播完" : v.sec ? long(v.sec) : "") + '</em></label>').join("") + '</div>' +
+      '<div class="plf"><span id="plsum" role="status"></span><label><input type="checkbox" id="plkeep"' + (list.keep ? " checked" : "") + '>都标成「保留」(不会因为任务太多被删掉)</label></div>';
+  } else box.innerHTML = "";
+  sumList();
+}
+function sumList(){
+  ready();
+  if (!list) return;
+  const on = list.items.filter(v => v.on), sec = on.reduce((a, v) => a + (v.sec || 0), 0);
+  $("plsum").innerHTML = '已选 <b>' + on.length + '</b>' + (sec ? " · " + long(sec) : "") + (list.more ? ' · 清单太长,只列出前面的' : "");
+}
+$("pl").addEventListener("change", (e) => {
+  if (e.target.id === "plkeep") list.keep = e.target.checked;
+  else { list.items[+e.target.dataset.v].on = e.target.checked; sumList(); }
+});
+const pickAll = (on) => { for (const v of list.items) v.on = on && !v.off; drawList(); };
+const plall = () => pickAll(true), plnone = () => pickAll(false), pldrop = () => { dropList(); $("url").value = ""; grow(); note(null); };
+const plread = () => readList(links()[0]);
+// -> true when they became jobs
+async function addMany(videos, more){
+  if ($("curin").files[0]) { note("校对后的字幕只能配一个视频,请先拿掉它,或一次只转写一个。", "err"); return false; }
+  const r = await post("/api/jobs", {videos, cookies:$("cookies").value, captions:$("captions").checked, ...more, ...(await options())});
+  if (!r.ok) note(r.code === "queue_full" ? '排队最多 <b>${MAX_QUEUE}</b> 个,现在还能加: <b>' + r.room + '</b>' : esc(r.error || "无法开始这个任务"), "err");
+  return r.ok;
+}
+function grow(){ const u = $("url"); u.style.height = "auto"; u.style.height = Math.min(170, u.scrollHeight + 2) + "px"; u.style.overflowY = u.scrollHeight > 170 ? "auto" : "hidden"; }
+window.addEventListener("resize", grow);
+$("url").addEventListener("input", () => { grow(); if (list || reading) dropList(); ready(); });
+
 function checkDup(){
+  const all = links();
+  if (all.length > 1) {
+    const had = all.filter(u => vid(u) && before(vid(u))).length;
+    note(all.some(isPlaylist) ? "播放清单请单独贴。" : had ? '已经转写过、会重新转写的: <b>' + had + '</b>' : null, "info");
+    return;
+  }
+  if (all[0] && vid(all[0]) && /[?&]list=(?!RD)/.test(all[0])) {
+    note('只转写这一个视频。它也在一个播放清单里: <button class="lnkbtn" data-do="plread">从清单里选</button>', "info");
+    return;
+  }
   const v = vid($("url").value.trim());
   if (!v) { note(null); return; }
   const prev = lastJobs.find(j => vid(j.url) === v && (j.state === "done" || j.state === "running" || j.state === "queued"));
@@ -231,14 +316,23 @@ function checkDup(){
 $("url").addEventListener("input", checkDup);
 
 $("go").onclick = async () => {
-  const url = $("url").value.trim();
+  const all = links(), url = all[0] || "";
+  if (reading) return;
   if (ups.length && !url) { sendFiles(); return; }
   if (!url) { $("url").focus(); return; }
-  if (!/^https?:\\/\\//i.test(url)) { note("这看起来不是链接,请贴完整的 YouTube 网址。", "err"); return; }
+  if (!all.every(u => /^https?:\\/\\//i.test(u))) { note("这看起来不是链接,请贴完整的 YouTube 网址。", "err"); return; }
+  if (all.length > 1 && all.some(isPlaylist)) { note("播放清单请单独贴。", "err"); return; }
+  if (!list && isPlaylist(url)) { readList(url); return; }
+  const many = list ? list.items.filter(v => v.on).map(v => ({url: v.url, title: v.title})) : all.length > 1 ? all.map(u => ({url: u})) : null;
+  if (many && !many.length) { note("先选要转写的视频。", "err"); return; }
   $("go").disabled = true; $("go").textContent = "提交中…";
   try {
+    if (many) {
+      if (await addMany(many, list ? {batch: list.title, keep: list.keep} : {})) { dropList(); $("url").value = ""; grow(); $("ledin").value = ""; note(null); if (ups.length) sendFiles(); }
+      return;
+    }
     const r = await post("/api/jobs", {url, cookies:$("cookies").value, captions:$("captions").checked, ...(await options())});
-    if (r.ok) { $("url").value = ""; $("curin").value = ""; $("ledin").value = ""; note(null); if (ups.length) sendFiles(); }
+    if (r.ok) { $("url").value = ""; grow(); $("curin").value = ""; $("ledin").value = ""; note(null); if (ups.length) sendFiles(); }
     else note(esc(r.error || "无法开始这个任务"), "err");
   } finally { ready(); }
 };
@@ -263,7 +357,11 @@ async function post(path, body, raw){
   } catch (e) { return {ok: false, lost: true, error: "连不上服务器"}; }
 }
 let unready = false;       // setup is not finished
-function ready(){ $("go").disabled = sending || unready; $("go").textContent = sending ? "上传中…" : "开始转写"; }
+function ready(){
+  const n = list ? list.items.filter(v => v.on).length : links().length;
+  $("go").disabled = sending || unready || !!reading || (list && !n);
+  $("go").innerHTML = sending ? "上传中…" : reading ? "读取中…" : list || n > 1 ? "开始转写(" + n + ")" : "开始转写";
+}
 
 // ---- files from this device: chosen, dropped or shared, then sent in parts (server/uploads.js)
 let ups = [], sending = false, upNo = 0;       // { n, file, at, id, err, gone }
@@ -371,27 +469,34 @@ async function takeShared(){
   for (const k of await c.keys()) {
     const r = await c.match(k), b = await r.blob();
     if (r.headers.get("x-name")) files.push(new File([b], decodeURIComponent(r.headers.get("x-name")), { type: b.type, lastModified: +r.headers.get("x-date") }));
-    else { const m = /https?:[/][/][^ \\n]+/.exec(await b.text()); if (m) { $("url").value = m[0]; checkDup(); } }
+    else { const m = /https?:[/][/][^ \\n]+/.exec(await b.text()); if (m) { $("url").value = m[0]; grow(); checkDup(); } }
   }
   if (files.length) { $("url").value = ""; addFiles(files); } else forgetShared();
 }
-$("url").addEventListener("keydown", e => { if (e.key === "Enter") $("go").click(); });
+$("url").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("go").click(); } });
 
-async function act(kind, id){
+async function act(kind, id, body){
   openMenu = null; paint();
-  const r = await fetch("/api/" + kind + "/" + id, {method:"POST"}).catch(() => null);
+  const r = await fetch("/api/" + kind + "/" + id, {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify(body || {})}).catch(() => null);
   if (!r) return note("连不上服务器", "err");
   if (!r.ok) { const e = await r.json().catch(() => ({})); note(esc(e.error || "没有成功"), "err"); }
 }
 const cancel = (id) => act("cancel", id);
 const retry  = (id) => act("retry", id);
+const keep   = (id) => act("keep", id, {on:true});
+const unkeep = (id) => act("keep", id, {on:false});
 function del(id){
   const j = lastJobs.find(x => x.id === id) || {};
   if (!confirm("删除这个任务和它的字幕文件?\\n\\n" + (j.title || j.url || j.file || id))) return;
   act("delete", id);
 }
+const next = (id) => act("next", id);
+async function stopWaiting(){
+  if (!confirm("取消所有排队中的任务?正在转写的会继续。")) return;
+  await fetch("/api/cancel-waiting", {method:"POST"}).catch(() => {});
+}
 async function clearDone(){
-  if (!confirm("清除所有已结束的任务(包括已完成的字幕和复查记录)?")) return;
+  if (!confirm("清除所有已结束的任务(包括已完成的字幕和复查记录)?标了「保留」的会留下。")) return;
   await fetch("/api/clear", {method:"POST"});
 }
 
@@ -416,6 +521,7 @@ function engineShort(e){
 const STATE = { done:"完成", error:"失败", running:"处理中", queued:"排队中", cancelled:"已取消" };
 const PHASE = { converting:"转换音频", downloading:"下载音频", transcribing:"转写中", captions:"抓取官方字幕" };
 
+let allWaiting = false;        // show every waiting job, not just the next few
 let openMenu = null, openLog = new Set();
 function toggleMenu(id){ openMenu = openMenu === id ? null : id; paint(); }
 function toggleLog(id){ openLog.has(id) ? openLog.delete(id) : openLog.add(id); paint(); }
@@ -436,7 +542,7 @@ function askLogin(j){
     (at === "firefox" ? '<div class="hint">先在运行 Linecue 的电脑上打开 Firefox,登录 YouTube。没有 Firefox 就先装一个:Edge 和 Chrome 的登录,Windows 不让别的程序读。</div>' : "");
 }
 $("list").addEventListener("change", (e) => { if (e.target.dataset.login) { picked.set(e.target.dataset.login, e.target.value); paint(); } });
-const DO = { retry, relogin, del, cancel, menu: toggleMenu, log: toggleLog, clear: clearDone, noup };
+const DO = { plall, plnone, pldrop, plread, next, stopWaiting, more: () => { allWaiting = !allWaiting; paint(); }, keep, unkeep, retry, relogin, del, cancel, menu: toggleMenu, log: toggleLog, clear: clearDone, noup };
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-do]"), what = b && b.dataset.do, id = b && b.dataset.id;
   if (openMenu && what !== "menu" && !e.target.closest(".menu")) { openMenu = null; paint(); }
@@ -462,7 +568,8 @@ function menuFor(j){
       (j.report ? '<a href="/dl/' + id + '?mark=1" download>标记版 .srt</a>' : "") +
       '<a href="/view/' + id + '" target="_blank">在浏览器中查看</a>' +
       (j.url ? '<a href="' + esc(j.url) + '" target="_blank" rel="noopener">打开 YouTube 原视频</a>' : "") + '<hr>' +
-      '<span data-do="retry" data-id="' + id + '">重新转写</span>' : "") +
+      '<span data-do="retry" data-id="' + id + '">重新转写</span>' +
+      '<span data-do="' + (j.kept ? "unkeep" : "keep") + '" data-id="' + id + '">' + (j.kept ? "不再保留" : "保留这个任务") + '</span>' : "") +
     '<span class="red" data-do="del" data-id="' + id + '">删除</span></div>';
 }
 function moreBtn(j){
@@ -472,7 +579,7 @@ function moreBtn(j){
 function actsFor(j){
   const id = j.id;
   if (j.state === "running" || j.state === "queued")
-    return '<button class="btn" data-do="cancel" data-id="' + id + '">取消</button>' + logBtn(j);
+    return '<button class="btn" data-do="cancel" data-id="' + id + '">取消</button>' + (j.queuePos > 1 ? '<button class="btn ghost" data-do="next" data-id="' + id + '">排到最前</button>' : "") + logBtn(j);
   if (j.state === "done") {
     if (j.report)
       return '<a class="btn pri" href="/pack/' + id + '" download>↓ 下载包</a>' +
@@ -494,24 +601,27 @@ function render(j, dups){
   const v = vid(j.url);
   const title = j.title ? '<b>' + esc(j.title) + '</b>' : '<b class="untitled">视频 ' + esc(v || j.url || j.file) + '</b>';
   const bits = [];
+  if (j.batch && j.batch.title) bits.push(esc(j.batch.title) + " " + j.batch.n + "/" + j.batch.of);
   if (j.file) bits.push('<span title="' + esc(j.file) + '">本地文件</span>');
   if (j.engine) bits.push(esc(engineShort(j.engine)));
   if (j.state === "done" || j.state === "error" || j.state === "cancelled") bits.push(ago(j.finished || j.started));
   if (j.state === "done") bits.push("用时 " + dur(j.started, j.finished));
-  if (active) bits.push('已用 <span data-since="' + j.started + '">' + dur(j.started) + '</span>');
+  if (j.state === "running") bits.push('已用 <span data-since="' + j.started + '">' + dur(j.started) + '</span>');
+  if (j.kept) bits.push('<span title="不会因为任务太多被删掉">保留着</span>');
   if (j.state === "queued" && j.queuePos > 0) bits.push("队列第 " + j.queuePos + " 位");
   const phase = j.state === "running" && j.phase
     ? '<div class="phase">' + (PHASE[j.phase] || esc(j.phase)) + (j.progress != null ? " " + Math.round(j.progress) + "%" : "…") + '</div>' : "";
   const bar = (j.state === "running" && j.progress != null)
     ? '<div class="bar"><i style="width:' + Math.max(2, Math.min(100, j.progress)) + '%"></i></div>' : "";
   const log = openLog.has(j.id) && j.log && j.log.length ? '<pre>' + esc(j.log.join("\\n")) + '</pre>' : "";
-  return '<div class="job ' + esc(j.state) + '">' +
+  return '<div class="job ' + esc(j.state) + '" id="job-' + j.id + '">' +
     '<div class="jt">' + title + '<span class="tag ' + esc(j.state) + '">' + (STATE[j.state] || esc(j.state)) + '</span></div>' +
     '<div class="meta">' + bits.filter(Boolean).join(" · ") + '</div>' +
     phase + bar +
     (j.error ? '<div class="errbox">' + esc(j.error === "interrupted by a server restart" ? "服务重启时被中断,点重试即可。" : j.error) + askLogin(j) + '</div>' : "") +
     (dups ? '<div class="dup">同一视频另有 ' + dups + ' 次较早的失败记录已收起</div>' : "") +
     sumLine(j) + log +
+    (j.leaving && j.state === "done" ? '<div class="goes">开始下一个任务时会删掉这个任务和它的字幕。 <button class="lnkbtn" data-do="keep" data-id="' + j.id + '">保留</button></div>' : "") +
     '<div class="acts">' + actsFor(j) + '</div></div>';
 }
 
@@ -537,10 +647,17 @@ function paint(){
     if (!seen.has(v)) seen.set(v, j.id);
     shown.push(j);
   }
-  const ended = js.filter(j => j.state !== "running" && j.state !== "queued").length;
-  const head = '<div class="listhead"><span><b>任务</b> · ' + js.length + '</span>' +
-    (ended ? '<button class="lnkbtn" data-do="clear">清除已结束(' + ended + ')</button>' : "") + '</div>';
-  const out = head + shown.map(j => render(j, dupCount.get(j.id) || 0)).join("");
+  const ended = js.filter(j => j.state !== "running" && j.state !== "queued" && !j.kept).length;
+  const going = js.filter(j => j.leaving && j.state === "done");
+  const head = '<div class="listhead"><span><b>任务</b> · ' + js.length + (going.length ? ' · <a href="#job-' + going[0].id + '">下一个任务会删掉旧任务: <b>' + going.length + '</b></a>' : "") + '</span>' +
+    '<span>' + (js.filter(j => j.state === "queued").length > 1 ? '<button class="lnkbtn" data-do="stopWaiting">取消排队(' + js.filter(j => j.state === "queued").length + ')</button>' : "") +
+    (ended ? '<button class="lnkbtn" data-do="clear">清除已结束(' + ended + ')</button>' : "") + '</span></div>';
+  // what is being done, then the next few of those waiting, then the rest, newest first
+  const waiting = shown.filter(j => j.state === "queued").sort((a, b) => a.queuePos - b.queuePos), few = allWaiting || waiting.length <= 4 ? waiting : waiting.slice(0, 3);
+  const some = (l) => l.map(j => render(j, dupCount.get(j.id) || 0)).join("");
+  const out = head + some(shown.filter(j => j.state === "running")) + some(few) +
+    (waiting.length > 4 ? '<div class="morew"><button class="lnkbtn" data-do="more">' + (allWaiting ? "只看接下来的 3 个" : '显示另外排队的: <b>' + (waiting.length - 3) + '</b>') + '</button></div>' : "") +
+    some(shown.filter(j => j.state !== "running" && j.state !== "queued"));
   if (out !== painted) $("list").innerHTML = painted = out;      // unchanged: keep the user's text selection
 }
 // The job list and the server's condition arrive over the top bar's connection (webapp.js):

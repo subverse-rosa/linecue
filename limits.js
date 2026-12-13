@@ -13,6 +13,7 @@ export const MCP = 1024 * 1024;
 export const MAX_BODY = 64 * 1024 * 1024;      // Bun refuses more without asking us
 export const BURST = 300, PER_SECOND = 20;
 export const MAX_QUEUE = 200;                  // jobs waiting
+export const MAX_LIST = 500;                  // videos read from one playlist
 export const UPLOAD_PART = 8 * 1024 * 1024;    // an uploaded video comes in parts of this size (server/uploads.js)
 export const MAX_UPLOAD = 10 * 1024 ** 3, MAX_UPLOADS = 20;   // one file; files under way at once
 export const SPARE_DISK = 3 * 1024 ** 3;       // what an upload must leave free: transcribing needs room too

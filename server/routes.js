@@ -6,7 +6,8 @@
 //
 // A handler gets { req, query, lang, id, body } — body() reads a JSON body, within the route's limit — and returns a Response, or throws a Problem (errors.js).
 // Anything else it throws is a fault: logged, and answered with "server_error".
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 import {
   markedSrt, buildPack, getDeck, saveInputs, parseSrt, packBase,
@@ -18,15 +19,15 @@ import { localize, pickLang } from "../i18n.js";
 import { appRoute, pageShell } from "../webapp.js";
 import { esc } from "../ui.js";
 import { Problem } from "../errors.js";
-import { MCP, SMALL, SUBTITLES, UPLOAD_PART, checkLength, createBuckets, readBytes, readJson, readText } from "../limits.js";
+import { MAX_QUEUE, MCP, SMALL, SUBTITLES, UPLOAD_PART, checkLength, createBuckets, readBytes, readJson, readText } from "../limits.js";
 import { isLocalRequest, requestClient } from "../settings.js";
-import { writeAtomic } from "../files.js";
+import { stamp, writeAtomic } from "../files.js";
 import { BOOT, DATA, RUN_DIR, conf } from "./env.js";
 import { ENGINE, bestModel, defaultCookies, models } from "./engine.js";
 import { authOk, guardPath } from "./access.js";
 import { log, logRefused } from "./log.js";
 import {
-  active, busy, cancelJob, changed, deleteJob, enqueue, jobDir, jobs, newJob,
+  active, busy, cancelJob, changed, deleteJob, doNext, enqueue, jobDir, jobs, newJob,
   purge, queue, requestRestart, retryJob, saveMeta,
 } from "./jobs.js";
 import { events, healthView, jobsView, reconnectAll, statusView } from "./events.js";
@@ -34,6 +35,7 @@ import { MEDIA_TYPES, inbox, outPaths, rvSessions, saveRv, scanInbox } from "./r
 import { mcpHandle, mcpTools } from "./mcp-tools.js";
 import { homePage } from "./home.js";
 import { addPart, beginUpload, dropUpload, finishedUpload } from "./uploads.js";
+import { isPlaylist, readPlaylist } from "./playlist.js";
 import { setupNeeded, setupRoute } from "./setup.js";
 import { releaseVersion, updateRoute } from "./update.js";
 import { createRouter } from "./router.js";
@@ -48,7 +50,6 @@ const theReview = (id) => { const s = rvSessions[id]; if (!s) throw new Problem(
 const readJsonFile = (f) => { try { return JSON.parse(readFileSync(f, "utf8").replace(/^\uFEFF/, "")); } catch { return null; } };
 const hasText = (v) => typeof v === "string" && !!v.trim();
 const isSrt = (v) => typeof v === "string" && parseSrt(v).entries.length > 0;
-const stamp = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 const deckOf = (job) => getDeck(job, jobDir(job), { runDir: RUN_DIR, appDir: DATA });
 const contentT = (job) => job.tc ?? T_CONTENT, functionT = (job) => job.tf ?? T_FUNC;
 
@@ -77,21 +78,60 @@ const healthz = ({ lang }) => json({
 // ---------------------------------------------------------------- jobs
 const listJobs = ({ lang }) => json(jobsView(lang));
 
+// how to transcribe, from the form
+const choices = (b) => ({
+  model: b.model || bestModel(),
+  lang: b.lang || "auto",
+  cookies: b.cookies || defaultCookies(),
+  captions: !!b.captions,
+  dtw: !!b.dtw,
+  tc: b.tc != null && b.tc !== "" ? clampT(b.tc, T_CONTENT) : undefined,
+  tf: b.tf != null && b.tf !== "" ? clampT(b.tf, T_FUNC) : undefined,
+});
+
+// Several videos at once, from a playlist or several links: all of them or none.
+// { videos: [{ url, title }], batch: title, keep, ...choices }
+function addMany(b) {
+  const list = Array.isArray(b.videos) ? b.videos : [];
+  if (!list.length || !list.every((v) => v && typeof v.url === "string" && /^https?:\/\//i.test(v.url))) throw new Problem("not_a_link");
+  if (list.some((v) => isPlaylist(v.url))) throw new Problem("is_playlist");
+  if (!models().length) throw new Problem("no_models");
+  if (queue.length + list.length > MAX_QUEUE) throw new Problem("queue_full", { room: MAX_QUEUE - queue.length });
+  const batch = { id: Date.now().toString(36), title: hasText(b.batch) ? b.batch.slice(0, 300) : "", of: list.length };
+  const ids = list.map((v, i) => {
+    const job = newJob({ ...choices(b), url: v.url.slice(0, 2000), title: hasText(v.title) ? v.title.slice(0, 300) : null, batch: { ...batch, n: i + 1 }, kept: !!b.keep });
+    if (hasText(b.ledger)) try { mkdirSync(jobDir(job), { recursive: true }); saveInputs(jobDir(job), { ledger: b.ledger }); } catch {}
+    enqueue(job);
+    return job.id;
+  });
+  return json({ ok: true, ids });
+}
+
+async function playlist({ body, lang }) {
+  const b = await body();
+  if (!/^https?:\/\//i.test(b.url || "")) throw new Problem("not_a_link");
+  return json({ ok: true, ...await readPlaylist(String(b.url).slice(0, 2000), b.cookies || defaultCookies(), lang) });
+}
+
+const next = ({ id }) => { if (!doNext(theJob(id))) throw new Problem("job_ended"); return json({ ok: true }); };
+function cancelWaiting() {
+  const n = queue.length;
+  for (const j of [...queue]) cancelJob(j);
+  return json({ ok: true, cancelled: n });
+}
+
 async function addJob({ body }) {
   const b = await body();
+  if (b.videos) return addMany(b);
   const file = b.upload ? finishedUpload(b.upload) : null;
   if (!file && (!b.url || !/^https?:\/\//i.test(b.url))) throw new Problem("not_a_link");
+  if (!file && isPlaylist(b.url)) throw new Problem("is_playlist");
   if (!models().length) throw new Problem("no_models");
   if (hasText(b.cur) && !isSrt(b.cur)) throw new Problem("not_srt");
   const job = newJob({
     ...(file ? { url: null, upload: file.name, title: file.title } : { url: String(b.url).slice(0, 2000) }),
-    model: b.model || bestModel(),
-    lang: b.lang || "auto",
-    cookies: file ? "none" : b.cookies || defaultCookies(),
-    captions: !file && !!b.captions,
-    dtw: !!b.dtw,
-    tc: b.tc != null && b.tc !== "" ? clampT(b.tc, T_CONTENT) : undefined,
-    tf: b.tf != null && b.tf !== "" ? clampT(b.tf, T_FUNC) : undefined,
+    ...choices(b),
+    ...(file ? { cookies: "none", captions: false } : {}),
   });
   if (file) {
     try { mkdirSync(jobDir(job), { recursive: true }); job.file = await file.moveTo(jobDir(job)); }
@@ -122,10 +162,18 @@ const retry = ({ id, query }) => {
   return json({ ok: true, id: retryJob(theJob(id), login).id });
 };
 
+// A kept job is deleted only by its own Delete: not for being the oldest, nor by "clear".
+async function keep({ body, id }) {
+  const job = theJob(id);
+  job.kept = !!(await body()).on;
+  saveMeta(job);
+  return json({ ok: true, kept: job.kept });
+}
+
 function clearFinished() {
   let n = 0;
   for (const j of [...jobs.values()])
-    if (j.state !== "running" && j.state !== "queued") { purge(j); n++; }
+    if (j.state !== "running" && j.state !== "queued" && !j.kept) { purge(j); n++; }
   return json({ ok: true, cleared: n });
 }
 
@@ -176,7 +224,7 @@ function deck({ id }) {
   if (!g) throw new Problem("no_report");
   return json({
     deck: g.deck,
-    inputs: { ledger: g.inputs.ledger, ledgerFrom: g.inputs.ledgerFrom, curName: g.inputs.curName, curSavedAt: g.inputs.curSavedAt },
+    inputs: { ledger: g.inputs.ledger, ledgerFrom: g.inputs.ledgerFrom, curName: g.inputs.curName, curSavedAt: g.inputs.curSavedAt, curRev: savedRev([join(jobDir(job), "cur.srt")]) },
     review: loadReview(jobDir(job)),
     defaults: { tc: contentT(job), tf: functionT(job) },
   });
@@ -186,6 +234,7 @@ async function saveJobInputs({ body, id }) {
   const job = theJob(id);
   const b = await body();
   if (hasText(b.cur) && !isSrt(b.cur)) throw new Problem("not_srt");
+  if (b.cur !== undefined) newerThan(b.base, [join(jobDir(job), "cur.srt")], (now) => now[0] === b.cur);
   saveInputs(jobDir(job), { cur: b.cur, ledger: b.ledger, curName: b.curName });
   if (b.tc != null) job.tc = clampT(b.tc, T_CONTENT);
   if (b.tf != null) job.tf = clampT(b.tf, T_FUNC);
@@ -205,6 +254,22 @@ async function saveMark({ body, id }) {
   return json(setReview(jobDir(job), b.key, b.state));
 }
 
+// ---------------------------------------------------------------- two devices, one subtitle
+// A page gets the rev of the saved version it loads and sends it back as `base` when it saves. If
+// another page or device has saved since, nothing is written: the answer (saved_elsewhere) has that
+// version's rev and time, and the page asks. No base (an older page): saved as before.
+const savedText = (files) => files.map((f) => { try { return readFileSync(f, "utf8"); } catch { return null; } });
+const revOf = (texts) => (texts.every((t) => t === null) ? "" : createHash("sha256").update(JSON.stringify(texts)).digest("hex").slice(0, 16));
+const savedRev = (files) => revOf(savedText(files));
+// same(texts): what is saved is already what this page wants to save
+function newerThan(base, files, same) {
+  if (typeof base !== "string") return;
+  const now = savedText(files), rev = revOf(now);
+  if (!rev || rev === base || same(now)) return;
+  const at = Math.max(...files.map((f) => { try { return statSync(f).mtimeMs; } catch { return 0; } }));
+  throw new Problem("saved_elsewhere", { rev, at });
+}
+
 // ---------------------------------------------------------------- the subtitle editor
 const jobEditor = ({ id, lang }) => html(editorPage(theJob(id), { lang }));
 
@@ -219,7 +284,7 @@ function editorData({ id }) {
   return fresh({
     title: job.title, srt: cur || raw, srtFrom: cur ? "cur" : "raw",
     srtName: (cur && readJsonFile(join(work, "cur.meta.json"))?.name) || base,
-    hasAudio: !!audioFile(work), low,
+    hasAudio: !!audioFile(work), low, rev: savedRev([curFile]),
   });
 }
 
@@ -228,13 +293,9 @@ async function saveEditor({ body, id }) {
   const b = await body();
   if (!isSrt(b.srt)) throw new Problem("empty_srt");
   const work = jobDir(job), curFile = join(work, "cur.srt");
-  const had = existsSync(curFile);
-  if (had) {                                              // keep every previous version
-    mkdirSync(join(work, "edits"), { recursive: true });
-    writeFileSync(join(work, "edits", "cur." + stamp() + ".srt"), readFileSync(curFile));
-  }
-  saveInputs(work, { cur: b.srt, curName: typeof b.name === "string" ? b.name : "edited.srt" });
-  return json({ ok: true, backup: had });
+  newerThan(b.base, [curFile], (now) => now[0] === b.srt);
+  const had = saveInputs(work, { cur: b.srt, curName: typeof b.name === "string" ? b.name : "edited.srt" });
+  return json({ ok: true, backup: had, rev: savedRev([curFile]) });
 }
 
 // ---------------------------------------------------------------- review inbox and sessions
@@ -270,6 +331,7 @@ function reviewData({ id }) {
     // restore ✓/✕ only from a save this editor made (it names the edited srt it wrote)
     prior: decisions && decisions.srt_out && existsSync(o.edited) && Array.isArray(decisions.items) ? decisions.items : null,
     outputs: { edited: basename(o.edited), decisions: basename(o.decisions) },
+    rev: savedRev([o.edited, o.decisions]),
   });
 }
 
@@ -281,6 +343,9 @@ async function saveReview({ body, id }) {
   const dec = b.decisions && typeof b.decisions === "object" ? b.decisions : {};
   const out = { spec: "review-decisions/1", review: s.review ? basename(s.review) : (dec.review || null), srt_out: basename(o.edited),
     decided: dec.decided || new Date().toISOString(), items: Array.isArray(dec.items) ? dec.items : [] };
+  newerThan(b.base, [o.edited, o.decisions], ([srt, was]) => {
+    try { return srt === b.srt && JSON.stringify(JSON.parse(was).items) === JSON.stringify(out.items); } catch { return false; }
+  });
   // keep whatever was there before (e.g. decisions another program wrote) — copies go to run\rv-backups
   const bdir = join(RUN_DIR, "rv-backups"), at = stamp();
   for (const f of [o.edited, o.decisions]) if (existsSync(f)) {
@@ -289,7 +354,7 @@ async function saveReview({ body, id }) {
   writeAtomic(o.edited, b.srt);
   writeAtomic(o.decisions, JSON.stringify(out, null, 2));
   s.saved = Date.now(); saveRv();
-  return json({ ok: true, edited: o.edited, decisions: o.decisions });
+  return json({ ok: true, edited: o.edited, decisions: o.decisions, rev: savedRev([o.edited, o.decisions]) });
 }
 
 // ---------------------------------------------------------------- MCP (Streamable HTTP)
@@ -328,6 +393,9 @@ export function createHandler(ctx) {
 
     ["GET",  "/api/jobs",        listJobs],
     ["POST", "/api/jobs",        addJob, SUBTITLES],
+    ["POST", "/api/playlist",    playlist],
+    ["POST", "/api/next/:id",    next],
+    ["POST", "/api/cancel-waiting", cancelWaiting],
     ["POST", "/api/uploads",     startUpload],
     ["POST", "/api/upload/:id",  uploadPart, UPLOAD_PART],
     ["POST", "/api/upload-drop/:id", endUpload],
@@ -335,6 +403,7 @@ export function createHandler(ctx) {
     ["POST", "/api/cancel/:id",  cancel],
     ["POST", "/api/delete/:id",  remove],
     ["POST", "/api/retry/:id",   retry],
+    ["POST", "/api/keep/:id",    keep],
     ["POST", "/api/clear",       clearFinished],
 
     ["GET",  "/dl/:id",          subtitles],

@@ -12,7 +12,7 @@ import { log } from "./log.js";
 import { UPLOAD_ARGS } from "./uploads.js";
 
 // Be a polite client: YouTube hands out 429s to anything that hammers it.
-const NET_ARGS = [
+export const NET_ARGS = [
   "--retries", "10",
   "--extractor-retries", "5",
   "--retry-sleep", "extractor:exp=2:60",
@@ -100,7 +100,7 @@ async function run(job, exe, args, cwd) {
 }
 
 // Turn yt-dlp's noise into something actionable in the UI.
-function diagnose(job, fallback, lang = "zh") {
+export function diagnose(job, fallback, lang = "zh") {
   const t = L(lang);
   const log = job.log.join("\n");
   if (job.file && /^ffmpeg\S* exited with code/.test(fallback) && !existsSync(join(JOBS_DIR, job.id, "audio.wav")))
@@ -129,7 +129,7 @@ function diagnose(job, fallback, lang = "zh") {
 }
 
 // YouTube wants a login, or the one chosen cannot be read: the page offers to choose one there.
-const wantsLogin = (job) => !job.file && /Sign in to confirm|cookie decryption|failed to decrypt|app-?bound|could not (find|copy).*cookie|unable to (open|read).*cookie|cookie database/i.test(job.log.join("\n"));
+export const wantsLogin = (job) => !job.file && /Sign in to confirm|cookie decryption|failed to decrypt|app-?bound|could not (find|copy).*cookie|unable to (open|read).*cookie|cookie database/i.test(job.log.join("\n"));
 
 // Keep a small copy of the audio for the review page. mp3 → m4a → keep the wav.
 async function keepAudio(job, work, wav) {
@@ -178,6 +178,7 @@ export async function runJob(job) {
 
   try {
     job.state = "running";
+    job.ran = Date.now();                // "took" counts from here, not from when it began to wait
     saveMeta(job);
 
     // Shared yt-dlp preamble. --ignore-config keeps any other app's yt-dlp.conf out of the

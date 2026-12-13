@@ -27,3 +27,6 @@ export function writeAtomic(file, data) {
     }
   } finally { try { rmSync(tmp, { force: true }); } catch {} }
 }
+
+// For the name of a kept earlier version: 2026-12-14T03-20-11
+export const stamp = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);

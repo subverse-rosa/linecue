@@ -5,8 +5,8 @@
 // Nothing here modifies an existing file; it only writes new files in the job folder.
 
 import { join } from "node:path";
-import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
-import { writeAtomic } from "./files.js";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { stamp, writeAtomic } from "./files.js";
 import { L, localize, langSwitch } from "./i18n.js";
 import { pageScript, pageShell } from "./webapp.js";
 import { esc, ESC_JS } from "./ui.js";
@@ -150,9 +150,19 @@ const segText = (s) => s.w.map((w) => w[0]).join("").trim();
 
 // ------------------------------------------------------------------ user inputs (cur srt / ledger)
 // Saved as NEW files inside the job folder (cur.srt, ledger.txt). Never touches anything else.
+// -> true when there was an earlier version of the subtitles; every one is kept in edits\.
 export function saveInputs(work, { cur, ledger, curName }) {
+  let had = false;
   if (cur !== undefined) {
     const f = join(work, "cur.srt"), m = join(work, "cur.meta.json");
+    if (existsSync(f)) {
+      had = true;
+      const dir = join(work, "edits"), name = "cur." + stamp();
+      mkdirSync(dir, { recursive: true });
+      let to = join(dir, name + ".srt");
+      for (let i = 2; existsSync(to); i++) to = join(dir, `${name}-${i}.srt`);      // two saves in one second
+      copyFileSync(f, to);
+    }
     if (cur === null || cur === "") { try { rmSync(f, { force: true }); rmSync(m, { force: true }); } catch {} }
     else {
       writeAtomic(f, String(cur));
@@ -164,6 +174,7 @@ export function saveInputs(work, { cur, ledger, curName }) {
     if (ledger === null || ledger === "") { try { rmSync(f, { force: true }); } catch {} }
     else writeAtomic(f, String(ledger));
   }
+  return had;
 }
 
 // ------------------------------------------------------------------ review progress (shared across computers)
@@ -894,8 +905,14 @@ $("curf").addEventListener("change", async e => {
   $("curname").textContent = f.name + "(待应用)";
 });
 async function post(body) {
+  if ("cur" in body && body.base === undefined) body.base = inputs.curRev || "";      // the version this page knows
   const r = await fetch("/api/inputs/" + ID, { method: "POST", headers: {"content-type":"application/json"}, body: JSON.stringify(body) });
-  if (!r.ok) { const e = await r.json().catch(() => ({})); toast(e.error || "保存失败"); return false; }
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    if (e.code === "saved_elsewhere" && confirm("校对后的字幕在别处存过新的一版(" + new Date(e.at).toLocaleString() + ")。还是要换掉吗?那一版会留备份。"))
+      return post({ ...body, base: e.rev });
+    toast(e.error || "保存失败"); return false;
+  }
   return true;
 }
 $("apply").addEventListener("click", async () => {

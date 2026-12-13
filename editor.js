@@ -29,6 +29,7 @@ let subs = [];            // [{start,end,text}]
 let srtName = "", sel = -1, editing = -1, dirty = false, follow = true;
 let lintBy = new Map(), lowMarks = [], onlyIssues = false;
 let hist = [], fut = [];
+let base = "";            // which saved version this page started from (rev, from the server)
 
 function clock(ms, short) {
   ms = Math.max(0, Math.round(ms));
@@ -99,18 +100,18 @@ $("pick2").addEventListener("change", e => { takeFiles([...e.target.files]); e.t
 
 // ---------- drafts (survive a closed tab) ----------
 function draftKey() { return "ytsrt.draft." + (JOB || srtName); }
-function saveDraft() { try { localStorage.setItem(draftKey(), JSON.stringify({ at: Date.now(), name: srtName, subs, rv: rvState() })); } catch (e) {} }
+function saveDraft() { try { localStorage.setItem(draftKey(), JSON.stringify({ at: Date.now(), name: srtName, subs, rv: rvState(), base })); } catch (e) {} }
 function dropDraft() { try { localStorage.removeItem(draftKey()); } catch (e) {} }
 function checkDraft() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(draftKey()) || "null"); } catch (e) {}
   const rvMarks = d && d.rv ? d.rv.filter(x => x.status || x.note).length : 0;
   if (!d || !d.subs || !d.subs.length || (JSON.stringify(d.subs) === JSON.stringify(subs) && !rvMarks)) return;
-  const b = $("draft");
-  b.innerHTML = "发现 " + new Date(d.at).toLocaleString() + " 未保存的修改(" + d.subs.length + " 条" + (rvMarks ? ",审阅标记 " + rvMarks + " 条" : "") + ")。 " +
+  const b = $("draft"), from = d.base === undefined ? "?" : d.base, newer = (JOB || RV) && base && from !== base;
+  b.innerHTML = "发现 " + new Date(d.at).toLocaleString() + " 未保存的修改(" + d.subs.length + " 条" + (rvMarks ? ",审阅标记 " + rvMarks + " 条" : "") + ") " + (newer ? "这份字幕后来又在别处存过。 " : "") +
     '<button id="drY">恢复</button> <button id="drN" class="g">丢弃</button>';
   b.style.display = "";
-  $("drY").onclick = () => { snap(); subs = d.subs; if (d.rv) { pendingRvDraft = d.rv; restoreRvDraft(); } changed(true); b.style.display = "none"; toast("已恢复草稿"); };
+  $("drY").onclick = () => { base = from; snap(); subs = d.subs; if (d.rv) { pendingRvDraft = d.rv; restoreRvDraft(); } changed(true); b.style.display = "none"; toast("已恢复草稿"); };
   $("drN").onclick = () => { dropDraft(); b.style.display = "none"; };
 }
 
@@ -575,23 +576,47 @@ function download() {
 }
 // the server's own words for what went wrong, when it answered at all
 const why = async (r, or) => (r && (await r.json().catch(() => ({}))).error) || or;
+// -> the answer, or null when it was not saved (the person has been told)
+let saving = false;
+async function send(path, body) {
+  if (saving) return null;
+  saving = true;
+  const now = () => toSrt() + JSON.stringify(rvState()), sent = now();
+  try {
+    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, base }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (j.code === "saved_elsewhere") { askClash(j); return null; }
+    if (!r || !r.ok) { toast(j.error || "保存失败,请检查网络", true); return null; }
+    base = j.rev || ""; $("clash").style.display = "none"; $("draft").style.display = "none";
+    if (now() === sent) { dirty = false; dropDraft(); return j; }
+    saveDraft(); toast("已保存。保存时你又改了,请再存一次");          // edited while it was being sent
+    return null;
+  } finally { saving = false; }
+}
+// Another page or device saved after this one was opened: nothing is written until the person chooses.
+function askClash(j) {
+  const b = $("clash"); $("toast").style.display = "none";      // an earlier "saved" must not stand next to this
+  b.innerHTML = "<b>没有保存</b> · <span>别的页面或设备存过新的一版:</span> " + new Date(j.at).toLocaleString() + " " +
+    '<button id="clT">看那一版</button> <button id="clM" class="g">存我的</button> <span class="why">两种都不会丢:看那一版时,你的修改留在这个浏览器里;存我的时,那一版会留备份。</span>';
+  b.style.display = "";
+  $("clT").onclick = () => {
+    saveDraft();
+    if (!localStorage.getItem(draftKey())) return toast("这个浏览器存不下你的修改,请先下载", true);
+    dirty = false; location.reload();
+  };
+  $("clM").onclick = () => { base = j.rev; saveToJob(); };
+}
 async function saveReview() {
   if (!subs.length) return;
-  const body = { srt: toSrt(), decisions: buildDecisions() };
-  const r = await fetch("/api/rv/" + RV, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-  if (!r || !r.ok) return toast(await why(r, "保存失败,请检查网络"), true);
-  dirty = false; dropDraft();
+  if (!await send("/api/rv/" + RV, { srt: toSrt(), decisions: buildDecisions() })) return;
   $("savestate").textContent = "已保存 " + new Date().toLocaleTimeString() + " → " + RVDATA.outputs.edited;
   toast("已写回字幕所在文件夹:" + RVDATA.outputs.edited + " 和 " + RVDATA.outputs.decisions);
 }
 async function saveToJob() {
   if (RV) return saveReview();
   if (!JOB || !subs.length) return;
-  const r = await fetch("/api/editor/" + JOB, { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ srt: toSrt(), name: outName() }) }).catch(() => null);
-  if (!r || !r.ok) return toast(await why(r, "保存失败,请检查网络"), true);
-  const j = await r.json();
-  dirty = false; dropDraft();
+  const j = await send("/api/editor/" + JOB, { srt: toSrt(), name: outName() });
+  if (!j) return;
   $("savestate").textContent = "已存回任务 " + new Date().toLocaleTimeString() + (j.backup ? "(上一版已备份)" : "");
   toast("已存为这个任务的校对后的字幕");
 }
@@ -658,6 +683,7 @@ async function bootReview() {
   const r = await fetch("/api/rv/" + RV).catch(() => null);
   if (!r || !r.ok) return toast(await why(r, "载入审阅会话失败"), true);
   RVDATA = await r.json();
+  base = RVDATA.rev || "";
   if (RVDATA.hasMedia) loadMedia("/rv-media/" + RV, RVDATA.mediaName, RVDATA.isVideo);
   loadSrtText(RVDATA.edited || RVDATA.srt, RVDATA.srtName);
   $("srcnote").textContent = (RVDATA.edited ? "载入的是上次保存的 " + RVDATA.outputs.edited : "载入 " + RVDATA.srtName) +
@@ -671,7 +697,7 @@ async function boot() {
   const r = await fetch("/api/editor/" + JOB).catch(() => null);
   if (!r || !r.ok) return toast(await why(r, "载入任务失败"), true);
   const j = await r.json();
-  lowMarks = j.low || [];
+  lowMarks = j.low || []; base = j.rev || "";
   if (j.hasAudio) loadMedia("/audio/" + JOB, "任务音频(可拖入原视频换成画面)", false);
   if (j.srt) loadSrtText(j.srt, j.srtName);
   $("srcnote").textContent = j.srtFrom === "cur" ? "载入的是这个任务的校对后的字幕" : "载入的是原始转写字幕(还没有校对过)";
@@ -843,9 +869,10 @@ export function editorPage(job, opt = {}) {
   #drop .need{font-size:13px;color:var(--warn)}
   body.dragging #drop{display:flex !important;border-color:var(--acc);inset:64px 24px 24px;width:auto;background:color-mix(in srgb,var(--sel) 93%,transparent)}
   body.dragging #drop .big,body.dragging #drop .sub{display:block}
-  #draft{background:var(--warnbg);border:1px solid var(--warn);color:var(--warn);font-size:13px;padding:8px 12px;margin:8px 12px 0;border-radius:8px}
-  #draft button{background:var(--warn);color:var(--onacc);border:0;border-radius:5px;padding:3px 10px;cursor:pointer;font-weight:600}
-  #draft button.g{background:transparent;color:var(--warn);border:1px solid var(--warn)}
+  #draft,#clash{background:var(--warnbg);border:1px solid var(--warn);color:var(--warn);font-size:13px;padding:8px 12px;margin:8px 12px 0;border-radius:8px}
+  #clash .why{display:block;margin-top:6px}
+  #draft button,#clash button{background:var(--warn);color:var(--onacc);border:0;border-radius:5px;padding:3px 10px;cursor:pointer;font-weight:600}
+  #draft button.g,#clash button.g{background:transparent;color:var(--warn);border:1px solid var(--warn)}
   @media (max-width:860px){
     body{display:block;height:auto}
     .main{display:block}
@@ -885,6 +912,7 @@ export function editorPage(job, opt = {}) {
   <button class="btn ${job || rv ? "" : "pri"}" id="bdl">↓ 另存 .srt</button>
   ${sw}
 </div>
+<div id="clash" role="alert" style="display:none"></div>
 <div id="draft" style="display:none"></div>
 <div class="main">
   <div class="left">

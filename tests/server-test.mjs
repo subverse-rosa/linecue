@@ -123,6 +123,8 @@ async function main() {
 
   // ---- a job, link to subtitles
   const post = (path, body, headers = {}) => fetch(U + path, { method: "POST", headers: { "content-type": "application/json", origin: U, ...headers }, body: JSON.stringify(body ?? {}), redirect: "manual" });
+  const jobsNow = async () => (await fetch(U + "/api/jobs")).json();
+  const refusal0 = async (what, body, code) => { const r = await post("/api/jobs", body), j = await r.json(); ok("refused: " + what, r.status === 400 && j.code === code, JSON.stringify(j)); };
   const created = await (await post("/api/jobs", { url: "https://www.youtube.com/watch?v=test", lang: "en" })).json();
   ok("job created", !!created.id, JSON.stringify(created));
   let job = null;
@@ -200,10 +202,60 @@ async function main() {
   ok("live: HEAD ends", (await fetch(U + "/api/events", { method: "HEAD", signal: AbortSignal.timeout(3000) }).catch(() => ({}))).status === 200);
   bar.stop(); home.stop();
 
+  // ---- playlists, and several videos at once
+  {
+    const list = async (url) => { const r = await post("/api/playlist", { url, cookies: "none" }); return { s: r.status, ...(await r.json()) }; };
+    const pl = await list("https://www.youtube.com/playlist?list=PLtest");
+    ok("playlist: read", pl.ok && pl.title === "讲座 <b>系列</b>" && pl.items.map((v) => v.id + v.off).join() === "listvideo01,listvideo02,listvideo03private,listvideo04live" && pl.items[0].sec === 61, JSON.stringify(pl));
+    ok("playlist: a channel without its Shorts", (await list("https://www.youtube.com/@someone")).items?.map((v) => v.id).join() === "aaaaaaaaaa1");
+    const cut = await list("https://www.youtube.com/playlist?list=many501");
+    ok("playlist: a very long one is cut, and says so", cut.items.length === 500 && cut.more === true);
+    const gone = await list("https://www.youtube.com/playlist?list=gone"), robot2 = await list("https://www.youtube.com/playlist?list=robot");
+    ok("playlist: why it cannot be read", gone.code === "bad_playlist" && robot2.code === "bad_playlist" && /私人/.test(gone.error) && /机器人/.test(robot2.error), gone.error + " | " + robot2.error);
+    ok("playlist: no login copy left", !readdirSync(join(DATA, "run")).some((f) => f.startsWith("cookies-job-")));
+    await refusal0("a playlist is not one video", { url: "https://www.youtube.com/playlist?list=PLtest" }, "is_playlist");
+    await refusal0("nor one of several", { videos: [{ url: "https://www.youtube.com/@someone/videos" }] }, "is_playlist");
+    await refusal0("several: nothing chosen", { videos: [] }, "not_a_link");
+    await refusal0("several: not links", { videos: [{ url: "https://youtu.be/x" }, { url: "file:///c:/x" }] }, "not_a_link");
+    const full = await (await post("/api/jobs", { videos: Array.from({ length: MAX_QUEUE + 1 }, (_, i) => ({ url: "https://youtu.be/" + i })) })).json();
+    ok("several: too many, none added", full.code === "queue_full" && full.room === MAX_QUEUE && !(await jobsNow()).some((j) => j.batch));
+    const r = await (await post("/api/jobs", { batch: pl.title, keep: true, lang: "en", videos: ["slowone0001", "listvideo02", "listvideo01", "listvideo05"].map((id) => ({ url: "https://www.youtube.com/watch?v=" + id, title: "T " + id })) })).json();
+    const mine = async () => { const l = await jobsNow(); return r.ids.map((id) => l.find((j) => j.id === id)); };
+    await until(async () => (await mine())[0].state === "running");
+    const m = await mine();
+    ok("several: in order, with their titles", m.map((j) => j.state + j.queuePos).join() === "running0,queued1,queued2,queued3" && m[1].title === "T listvideo02" && m[1].batch.n === 2 && m[1].batch.of === 4 && m.every((j) => j.kept), JSON.stringify(m.map((j) => [j.state, j.queuePos, j.title, j.batch])));
+    ok("queue: do next", (await post("/api/next/" + r.ids[3])).status === 200 && (await mine()).map((j) => j.queuePos).join() === "0,2,3,1" && (await post("/api/next/" + r.ids[0])).status === 409);
+    const st = (await (await fetch(U + "/api/status")).json()).jobs.find((j) => j.id === r.ids[0]);
+    ok("several: the pages know how many are left", st.batch?.left === 4 && st.batch.done === 0, JSON.stringify(st));
+    ok("queue: cancel the waiting ones", (await (await post("/api/cancel-waiting")).json()).cancelled === 3 && (await mine()).map((j) => j.state).join() === "running,cancelled,cancelled,cancelled");
+    ok("several: the first one ends as usual", !!(await until(async () => (await mine())[0].state === "done")));
+    const again = (await (await post("/api/retry/" + r.ids[1])).json()).id;
+    ok("several: one tried again keeps its name, and is on its own", !!(await until(async () => { const j = (await jobsNow()).find((x) => x.id === again); return j.state === "done" && j.title === "T listvideo02" && j.batch.n === 2 && j.kept; })) && !(await (await fetch(U + "/api/status")).json()).jobs.find((j) => j.id === again).batch);
+    for (const id of [...r.ids, again]) await post("/api/delete/" + id);
+  }
+
   // ---- saving from the editor
   const edited = srt.replace("quick brown fox", "quick red fox");
   ok("editor: saved", (await post("/api/editor/" + created.id, { srt: edited, name: "x.srt" })).status === 200);
   ok("editor: saved again, earlier version kept", (await (await post("/api/editor/" + created.id, { srt: edited + "\n", name: "x.srt" })).json()).backup === true);
+  // two devices: the second to save is asked
+  {
+    const load = async () => (await fetch(U + "/api/editor/" + created.id)).json(), save = (body) => post("/api/editor/" + created.id, { name: "x.srt", ...body });
+    const edits = () => readdirSync(join(DATA, "jobs", created.id, "edits")).length;
+    const phone = await load(), pc = await load(), fox = (w) => srt.replace("quick brown fox", "quick red " + w);
+    const first = await (await save({ srt: fox("fox one"), base: phone.rev })).json();
+    ok("two devices: the first saves", first.ok && first.rev && first.rev !== phone.rev);
+    const n0 = edits(), late = await save({ srt: fox("fox two"), base: pc.rev }), said = await late.json();
+    ok("two devices: the second is asked", late.status === 409 && said.code === "saved_elsewhere" && said.rev === first.rev && Math.abs(said.at - Date.now()) < 60000, JSON.stringify(said));
+    ok("two devices: nothing was written", (await load()).srt === fox("fox one") && edits() === n0);
+    ok("two devices: the same text again is fine", (await save({ srt: fox("fox one"), base: pc.rev })).status === 200);
+    ok("two devices: mine, after being asked", (await save({ srt: fox("fox two"), base: said.rev })).status === 200 && (await load()).srt === fox("fox two")
+      && readdirSync(join(DATA, "jobs", created.id, "edits")).some((f) => readFileSync(join(DATA, "jobs", created.id, "edits", f), "utf8") === fox("fox one")));
+    const d0 = await (await fetch(U + "/api/deck/" + created.id)).json();
+    ok("two devices: the report page too", (await post("/api/inputs/" + created.id, { cur: srt, base: pc.rev })).status === 409 && d0.inputs.curRev === (await load()).rev);
+    const n1 = edits();
+    ok("report page: replaced subtitles are kept", (await post("/api/inputs/" + created.id, { cur: edited, base: d0.inputs.curRev })).status === 200 && edits() === n1 + 1);
+  }
   ok("editor: text on disk", readFileSync(join(DATA, "jobs", created.id, "cur.srt"), "utf8").includes("quick red fox"));
   const left = readdirSync(DATA, { recursive: true }).filter((f) => String(f).endsWith(".tmp"));
   ok("no temporary files left", left.length === 0, left.join());
@@ -262,7 +314,7 @@ async function main() {
     return j;
   };
   const raw = (path, body) => fetch(U + path, { method: "POST", headers: { "content-type": "application/json", origin: U }, body });
-  for (const p of ["/api/cancel/x", "/api/delete/x", "/api/retry/x", "/api/inputs/x", "/api/review/x", "/api/editor/x"]) await refusal("POST " + p, post(p), "no_job");
+  for (const p of ["/api/cancel/x", "/api/delete/x", "/api/retry/x", "/api/inputs/x", "/api/review/x", "/api/editor/x", "/api/keep/x"]) await refusal("POST " + p, post(p), "no_job");
   for (const p of ["/api/deck/x", "/api/review/x", "/api/editor/x"]) await refusal("GET " + p, fetch(U + p), "no_job");
   await refusal("unknown API address", fetch(U + "/api/nothing"), "not_found");
   await refusal("unknown POST", post("/nothing"), "not_found");
@@ -347,9 +399,14 @@ async function main() {
   const count = async () => (await (await fetch(U + "/api/status")).json()).jobs.length;
   const had = await count();
   await change({ maxConcurrent: "", keepJobs: "2" });
+  const listed = async () => (await fetch(U + "/api/jobs")).json();
+  const olds = await listed(), keepIt = olds.at(-1).id;
+  ok("keep: the list says which go next", olds.filter((j) => j.leaving).length === olds.length - 1 && !olds[0].leaving, JSON.stringify(olds.map((j) => j.leaving)));
+  ok("keep: marked", (await (await post("/api/keep/" + keepIt, { on: true })).json()).kept === true
+    && (await listed()).some((j) => j.id === keepIt && j.kept && !j.leaving) && JSON.parse(readFileSync(join(DATA, "jobs", keepIt, "meta.json"), "utf8")).kept === true);
   ok("live: jobs kept, nothing deleted by saving", had > 2 && (await count()) === had);
   const last = (await (await post("/api/jobs", { url: "https://www.youtube.com/watch?v=last", lang: "en" })).json()).id;
-  ok("live: jobs kept, applies at the next job", (await count()) === 2 && existsSync(join(DATA, "jobs", slow[1])) && !existsSync(join(DATA, "jobs", created.id)), String(await count()));
+  ok("live: jobs kept, applies at the next job", (await count()) === 3 && existsSync(join(DATA, "jobs", slow[1])) && existsSync(join(DATA, "jobs", keepIt)) && olds.slice(1, -1).every((j) => !existsSync(join(DATA, "jobs", j.id))), String(await count()));
   for (let i = 0; i < 60; i++) { if ((await (await fetch(U + "/api/status")).json()).jobs.find((x) => x.id === last)?.state === "done") break; await sleep(250); }
   await change({ keepJobs: "" });
   const good0 = readFileSync(join(DATA, "config.json"), "utf8");
@@ -469,10 +526,36 @@ async function main() {
   ok("log: no keys, cookies or codes", ![token, tok, c1, c2, "canary-cookie-value"].some((x) => said.includes(x) || log.includes(x)));
 }
 
+// ---- a restart with jobs waiting: on the same data folder, a second server
+async function restarts() {
+  const add = (body) => fetch(U + "/api/jobs", { method: "POST", headers: { "content-type": "application/json", origin: U }, body: JSON.stringify(body) }).then((r) => r.json());
+  const { ids } = await add({ lang: "en", videos: ["slowstart01", "aftercrash1", "aftercrash2"].map((v) => ({ url: "https://www.youtube.com/watch?v=" + v, title: v })) });
+  await fetch(U + "/api/next/" + ids[2], { method: "POST", headers: { origin: U } });
+  const gone = new Promise((r) => server.once("exit", r)); server.kill(); await gone;
+  const env = { ...process.env, YTSRT_DATA: DATA, YTSRT_STUB_FIXTURES: FIX, YTSRT_SUPERVISED: "" };
+  const second = spawn(BUN, ["yt-srt-server.js"], { cwd: APP, env, stdio: "ignore" });
+  try {
+    const mine = async () => { const l = await (await fetch(U + "/api/jobs")).json(); return ids.map((id) => l.find((j) => j.id === id)); };
+    await until(() => fetch(U + "/healthz").then((r) => r.ok).catch(() => false));
+    ok("restart: what was waiting still waits, in its order; what ran says so", (await mine()).map((j) => j.state + j.queuePos).join() === "error0,queued2,queued1", JSON.stringify((await mine()).map((j) => [j.state, j.queuePos])));
+    ok("restart: and goes on by itself", !!(await until(async () => (await mine()).slice(1).every((j) => j.state === "done"))), JSON.stringify((await mine()).map((j) => [j.state, j.error])));
+  } finally { const end = new Promise((r) => second.once("exit", r)); second.kill(); await end; }
+  // asked to restart while one runs and one waits: after the one, not after both
+  const code = `const J = await import(${JSON.stringify("file:///" + join(APP, "server", "jobs.js").replace(/\\/g, "/"))}); let ran = 0;
+    J.setRunner(async (j) => { ran++; j.state = "running"; await new Promise((r) => setTimeout(r, 300)); j.state = "done"; });
+    process.on("exit", (c) => console.log("RESULT", c, ran, J.queue.length));
+    J.enqueue(J.newJob({ url: "a" })); J.enqueue(J.newJob({ url: "b" })); J.requestRestart("test"); setTimeout(() => process.exit(9), 4000);`;
+  const tmp = mkdtempSync(join(tmpdir(), "yt-srt-test-q-"));
+  const r = Bun.spawnSync([BUN, "-e", code], { env: { ...env, YTSRT_DATA: tmp } });
+  ok("restart: between two jobs", /RESULT 0 1 1/.test(String(r.stdout)), String(r.stdout).slice(-300) + String(r.stderr).slice(-300));
+  try { rmSync(tmp, { recursive: true, force: true }); } catch {}
+}
+
 try { await main(); }
 catch (e) { fail++; console.log("FAIL test crashed:", e.stack || e); }
 finally {
   await consoleCheck().catch((e) => { fail++; console.log("FAIL console check crashed:", e.message); });
+  await restarts().catch((e) => { fail++; console.log("FAIL restarts crashed:", e.message); });
   server.kill();
   await sleep(500);
   try { rmSync(DATA, { recursive: true, force: true }); } catch {}
@@ -502,7 +585,7 @@ async function consoleCheck() {
       if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") errs.push("console.error: " + d.params.args.map((a) => a.value ?? a.description).join(" "));
       if (d.method === "Log.entryAdded" && d.params.entry.level === "error") errs.push("log: " + d.params.entry.text + " " + (d.params.entry.url || ""));
     };
-    const call = (method, params = {}) => new Promise((r) => { const i = ++n; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+    const call = (method, params = {}) => new Promise((r, no) => { const i = ++n; pend.set(i, r); setTimeout(() => no(new Error("Edge did not answer " + method)), 45000).unref(); ws.send(JSON.stringify({ id: i, method, params })); });
     await call("Runtime.enable"); await call("Log.enable"); await call("Network.enable");
     await call("Emulation.setFocusEmulationEnabled", { enabled: true });      // or an idle headless page turns "hidden" and lets go
     const jobs = await (await fetch(U + "/api/status")).json();
@@ -574,6 +657,26 @@ async function consoleCheck() {
     await click(".ab-lang");
     ok("buttons: the language switch", !!(await until(async () => (await js("document.documentElement.lang")) === "zh" && (await js("typeof lastJobs")) !== "undefined", 5000)), await js("document.documentElement.lang"));
     ok("buttons: the DTW note follows the model", (await js("DTW_PRESETS['ggml-small.bin']")) === "small");
+
+    // ---- a playlist: read, choose, start; then one message when the last one is done
+    const want = async (v) => { await js(`$("url").value = ${JSON.stringify(v)}; $("url").dispatchEvent(new Event("input", { bubbles: true }))`); };
+    await js("document.cookie = 'ytsrt_lang=en; path=/'");
+    await call("Browser.grantPermissions", { origin: U, permissions: ["notifications"] });
+    await call("Page.enable");
+    await call("Page.addScriptToEvaluateOnNewDocument", { source: "window.told = []; ServiceWorkerRegistration.prototype.showNotification = async function (t, o) { told.push(o.body); }; window.Notification = class { static permission = 'granted'; constructor(t, o) { told.push(o.body); } };" });
+    await call("Page.navigate", { url: U + "/" });
+    await until(() => js("typeof lastJobs !== 'undefined' && lastJobs.length > 0 && document.documentElement.lang === 'en'"));
+    const was = await js("lastJobs.length");
+    await want("https://youtu.be/aaaaaaaaaa7  https://youtu.be/aaaaaaaaaa8\nhttps://youtu.be/aaaaaaaaaa7");
+    ok("playlist page: several links are counted once each", await js("$('go').textContent") === "Transcribe (2)", await js("$('go').textContent"));
+    await want("https://www.youtube.com/playlist?list=PLtest"); await click("#go");
+    ok("playlist page: listed, the private one cannot be chosen", !!(await until(() => js("!!list && document.querySelectorAll('#pl [data-v]').length === 4"))) && await js("$('go').textContent") === "Transcribe (2)" && await js("document.querySelectorAll('#pl [data-v]:disabled').length") === 2);
+    ok("playlist page: titles are only text", await js("!document.querySelector('#pl .plh b b') && $('pl').textContent.includes('<b>')"));
+    await click("#go");
+    ok("playlist page: both become jobs and end", !!(await until(() => js(`$('pl').hidden && lastJobs.length === ${was + 2} && lastJobs.slice(0, 2).every(j => j.state === 'done')`))), await js("$('note').textContent + JSON.stringify(lastJobs.slice(0, 3).map(j => [j.title, j.state]))"));
+    await sleep(400);
+    ok("playlist page: one notification for all", JSON.stringify(await js("told")) === JSON.stringify(["讲座 <b>系列</b> — done 2"]), JSON.stringify(await js("told")));
+    ok("playlist page: no console errors", errs.length === 0, JSON.stringify(errs.slice(0, 3)));
 
     // ---- choosing, dropping and sharing files
     await call("DOM.enable"); await call("Network.enable");

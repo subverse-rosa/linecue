@@ -104,7 +104,7 @@ export function createSettings(ctx) {
 <div class="card">
   <h2>转写任务</h2>
   <label class="f"><span>新任务的 YouTube 登录来源<small>每个任务还可以另外选。</small>${env("cookieBrowser")}</span><select name="cookieBrowser">${cookieOpts}</select></label>
-  <label class="f"><span>保留几个任务<small>超过就删掉最旧的任务和它的文件(下次开始新任务时)。</small>${env("keepJobs")}</span><input ${num("keepJobs")}></label>
+  <label class="f"><span>保留几个任务<small>超过就删掉最旧的任务和它的文件(下次开始新任务时)。标了「保留」的不删,也不算在内。</small>${env("keepJobs")}</span><input ${num("keepJobs")}></label>
   <label class="f"><span>同时转写几个<small>显卡够大才调高。</small>${env("maxConcurrent")}</span><input ${num("maxConcurrent")}></label>
 </div>
 

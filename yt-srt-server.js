@@ -79,6 +79,7 @@ const settingsUi = createSettings({
 mkdirSync(JOBS_DIR, { recursive: true });
 mkdirSync(RUN_DIR, { recursive: true });
 restoreJobs();
+setTimeout(pumpQueue, 3000);      // what was waiting goes on, once the server is up
 
 const host = Object.values(os.networkInterfaces()).flat().find((a) => a && a.family === "IPv4" && !a.internal && isTailscaleIp(a.address))?.address || null;
 const bindHost = bindAddress(conf.get("bind"), host);
