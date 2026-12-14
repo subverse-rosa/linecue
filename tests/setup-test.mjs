@@ -33,6 +33,7 @@ const FILES = {
   "whisper-bin-x64.zip": zip("whisper-bin-x64.zip", ["whisper-cli.exe"]),
   "whisper-bin-win-cuda-12.4.0-x64.zip": zip("whisper-bin-win-cuda-12.4.0-x64.zip", ["whisper-cli.exe", "cublas64_12.dll"]),
   "ggml-small.bin": Buffer.alloc(6 * 1024 * 1024, 5),
+  "ggml-large-v3-turbo.bin": Buffer.alloc(1024 * 1024, 6),
 };
 let slow = false, wrong = "";
 const ranges = [];
@@ -63,7 +64,10 @@ writeFileSync(ps1, text.replaceAll("https://api.github.com", base).replaceAll("h
 mkdirSync(DATA);
 const PORT = 20000 + Math.floor(Math.random() * 9000), U = `http://127.0.0.1:${PORT}`;
 writeFileSync(join(DATA, "config.json"), JSON.stringify({ port: PORT }));
-const env = { ...process.env, YTSRT_DATA: DATA, YTSRT_SUPERVISED: "", PSModulePath: "" };
+const env = { ...process.env, YTSRT_DATA: DATA, YTSRT_SUPERVISED: "", PSModulePath: "",
+  // a PC with a 4 GB card, whatever this one has; its Whisper then finds that it cannot use it
+  YTSRT_SMI: join(T, "nvidia-smi.exe"), YTSRT_STUB_SMI: "NVIDIA GeForce GTX 1650, 4096, 551.86, 7.5", YTSRT_STUB_NOGPU: "1", YTSRT_STUB_FIXTURES: join(SRC, "tests", "fixtures") };
+cpSync(stub, env.YTSRT_SMI);
 for (const k of Object.keys(env)) if (k.toLowerCase() === "path") delete env[k];
 env.Path = [join(WIN, "System32"), WIN, join(WIN, "System32", "WindowsPowerShell", "v1.0")].join(";");
 let log = "";
@@ -87,6 +91,7 @@ async function setup() {
   for (const [lang, words] of [["zh", "准备 Linecue"], ["en", "Set up Linecue"]]) {
     const h = await (await get("/setup", { "accept-language": lang })).text();
     ok("page: " + lang, h.includes(words) && h.includes('name="model"') && h.includes('id="ready"'));
+    ok("page names the card and suggests what fits: " + lang, h.includes("GTX 1650") && /value="large-v3-turbo"[^>]* checked/.test(h) && h.includes('class="w"') && !h.includes('value="base"'));
   }
   // through `tailscale serve`, so from another device
   const far = { "x-forwarded-for": "100.64.0.9", "x-forwarded-proto": "https" };
@@ -123,7 +128,20 @@ async function setup() {
   ok("nothing left over", !readdirSync(join(DATA, "run")).some((f) => f.startsWith("setup-")) && !readdirSync(join(DATA, "models")).some((f) => f.endsWith(".part")));
   ok("main page knows setup is finished", (await (await get("/healthz")).json()).setup === false);
   ok("main page is the main page", (await get("/")).status === 200);
+  ok("the graphics card version came too", existsSync(join(DATA, "bin", "whisper-gpu", "whisper-cli.exe")));
+  ok("ready: offers another model", /value="small"[^>]* disabled/.test(await (await get("/setup")).text()) && (await (await get("/setup")).text()).includes('id="more"'));
+  ok("another model: started", (await (await post("/api/setup", { model: "large-v3-turbo" })).json()).running === true);
+  s = await ended();
+  ok("another model: there, and the first one too", s?.ready === true && ["small", "large-v3-turbo"].every((m) => existsSync(join(DATA, "models", `ggml-${m}.bin`))), JSON.stringify(s));
   ok("again: nothing to do", (await (await post("/api/setup", {})).json()).running === false);
+}
+
+// The graphics card version goes on with the processor without failing: the job must not say "graphics card".
+async function silentProcessor() {
+  const r = await (await post("/api/jobs", { url: "https://www.youtube.com/watch?v=aaaaaaaaaaa", model: "ggml-small.bin" })).json();
+  const id = r.id || r.job?.id || r.ids?.[0], file = join(DATA, "jobs", String(id), "meta.json");
+  const m = await until(() => { try { const x = JSON.parse(readFileSync(file, "utf8")); return ["done", "error"].includes(x.state) && x; } catch { return null; } });
+  ok("no card after all: the job says processor", m?.state === "done" && m.gpu === false && m.engine === "Whisper (CPU) · ggml-small.bin", JSON.stringify([r, m]).slice(0, 600));
 }
 
 async function launcher() {
@@ -151,7 +169,7 @@ async function launcher() {
   ok("here: the folder was moved", r.startsWith("error: ") && r.includes("install.bat"), r);
 }
 
-try { await setup(); await launcher(); }
+try { await setup(); await silentProcessor(); await launcher(); }
 catch (e) { fail++; console.log("FAIL", e); }
 finally {
   if (fail) console.log(log.slice(-2000));

@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Subtitle editor · Linecue</title>
 <style>
-  :root{color-scheme:dark;--bg:#14161b;--bar:#101216;--card:#1b1e25;--card2:#20242c;--hover:#262b35;--head:#232833;--field:#111318;--line:#2a2f39;--line2:#3a4150;--fg:#e8eaee;--dim:#8d95a5;--faint:#5f6776;--acc:#6ea8fe;--acc2:#4b8cf5;--acchi:#82b5ff;--onacc:#0b1220;--sel:#1a2333;--ok:#5bd18b;--warn:#e0b341;--err:#f2777a;--hot:#ffb38a;--mark:#ffd77a;--oksoft:#5bd18b1a;--warnsoft:#e0b3411a;--errsoft:#f2777a1a;--accsoft:#6ea8fe1a;--dimsoft:#8d95a51a;--marksoft:#e0b34133;--hotsoft:#ffb38a33;--okline:#2f5d43;--warnline:#5d4c22;--errline:#6a3234;--warnbg:#2a2418;--errbg:#2a1c1e;
+  :root{color-scheme:dark;--bg:#14161b;--bar:#101216;--card:#1b1e25;--card2:#20242c;--hover:#262b35;--head:#232833;--field:#111318;--line:#2a2f39;--line2:#3a4150;--fg:#e8eaee;--dim:#9aa2b1;--faint:#838b9a;--acc:#6ea8fe;--acc2:#4b8cf5;--acchi:#82b5ff;--onacc:#0b1220;--sel:#1a2333;--ok:#5bd18b;--warn:#e0b341;--err:#f2777a;--hot:#ffb38a;--mark:#ffd77a;--oksoft:#5bd18b1a;--warnsoft:#e0b3411a;--errsoft:#f2777a1a;--accsoft:#6ea8fe1a;--dimsoft:#9aa2b11a;--marksoft:#e0b34133;--hotsoft:#ffb38a33;--okline:#2f5d43;--warnline:#5d4c22;--errline:#6a3234;--warnbg:#2a2418;--errbg:#2a1c1e;
     --sans:ui-sans-serif,system-ui,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;--mono:ui-monospace,Consolas,"Microsoft YaHei",monospace}
   *{box-sizing:border-box}
   [hidden]{display:none !important}
@@ -20,7 +20,14 @@
   #toast{display:none;position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--head);border:1px solid var(--line2);padding:9px 16px;border-radius:8px;font-size:13px;z-index:20}
   #toast.bad{border-color:var(--err);color:var(--err)}
   :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .touch{display:none}                                     /* words for a finger, or for a mouse */
+  @media (hover:none){ .touch{display:inline} .mouse{display:none} }
   @media (max-width:640px){ .wrap{padding:16px 12px 0} .btn{padding:10px 14px} }
+  @media (max-width:640px),(hover:none){                    /* room for a finger */
+    .btn{min-height:44px} .btn.sm{min-height:40px;padding:8px 12px}
+    input[type=checkbox],input[type=radio]{width:20px !important;height:20px !important;flex:none}
+    input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea{font-size:16px !important}   /* an iPhone zooms the page in on anything smaller */
+  }
 
   html,body{height:100%}
   body{font-size:14.5px;line-height:1.5;padding:0;display:flex;flex-direction:column}
@@ -109,6 +116,7 @@
   .emptytx{color:var(--faint)}
   textarea#ed{width:100%;background:var(--field);color:var(--fg);border:1px solid var(--acc);border-radius:6px;padding:6px 8px;font:inherit;font-size:15.5px;line-height:1.5;resize:none;overflow:hidden}
   .edh{font-size:11.5px;color:var(--faint);margin-top:3px}
+  .why{font-size:12.5px;color:var(--dim);margin-top:4px}
   .bds{display:flex;gap:6px;margin-top:3px;flex-wrap:wrap}
   .bd{font-size:11px;border-radius:10px;padding:1px 8px;cursor:help}
   .bd.e{color:var(--err);background:var(--errsoft)}.bd.w{color:var(--warn);background:var(--warnsoft)}.bd.l{color:var(--mark);background:var(--warnsoft)}
@@ -158,7 +166,9 @@
   .keys{font-size:11.5px;color:var(--faint);padding:6px 12px;border-top:1px solid var(--line)}
   .keys kbd{font:11px var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--dim)}
   #drop{position:fixed;inset:64px 24px 24px;border:2px dashed var(--line2);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
-    background:color-mix(in srgb,var(--bg) 93%,transparent);z-index:5;text-align:center;padding:20px}
+    background:var(--bg);z-index:5;text-align:center;padding:20px}
+  body:not(.ready):not(.hasrv) .main{display:none}      /* nothing to show yet */
+  body:not(.ready):not(.hasrv) #drop{position:static;flex:1;margin:16px 24px 24px}
   body.ready #drop{inset:auto 24px 24px auto;width:auto;padding:12px 16px;border-radius:12px;background:var(--card2)}
   body.ready #drop .big,body.ready #drop .sub{display:none}
   #drop .big{font-size:20px;font-weight:700}
@@ -177,19 +187,29 @@
     .stage{height:var(--sh);min-height:0;flex:none;position:sticky;top:0;z-index:4}
     .ctrl{position:sticky;top:var(--sh);z-index:4}
     body{--sh:30vh}
-    body.audioonly{--sh:84px}
+    body.audioonly{--sh:72px}
     body.audioonly #cue{bottom:auto;top:50%;transform:translate(-50%,-50%);font-size:15px}
     body.audioonly .stage::before{top:6px;left:10px;font-size:11px}
-    .top .files{width:100%;order:5;overflow:hidden}
+    .top{gap:8px;padding:10px 12px} .top h1{flex:1 0 100%} .top .btn{flex:1 1 auto}
+    .top .files{width:100%;order:5;overflow:hidden} #medianame,#bkeys{display:none} #savestate:empty{display:none}
     .top .files span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
     #cue{white-space:normal;font-size:17px}
-    .selbar .grp{gap:5px}
+    .ctrl{gap:6px;padding:6px 12px} #pp,#back2,#fwd2{width:44px;height:44px;padding:0} #clock{min-width:0;margin-left:auto;font-size:11.5px} .ctrl select{height:40px}
+    .seekbar{order:9;flex:1 0 100%;height:30px;margin:0}
+    /* the tools of the chosen subtitle stay at hand at the bottom, however far down the list it is */
+    .selbar{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:8px 12px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px #0008}
+    .selbar.off{display:none} body.hassel{padding-bottom:70px} body.hassel #toast{bottom:84px}
+    .selbar .hd{gap:8px} .selbar #sd{display:none} .selbar .grp{gap:6px} .selbar .btn.sm{padding:8px 10px}
+    .tbox{flex:1 0 100%;justify-content:space-between} .tbox .btn{min-width:48px;min-height:40px}
+    .shift .btn,.shift input{min-height:40px}
     .keys{display:none}
+    .phd,#rvhead{padding:12px} .lhead{gap:0 14px;padding:4px 12px} .lhead label{min-height:40px}
+    .chipf{padding:7px 13px;font-size:13px} .cand{padding:12px} .rva .btn.sm{flex:1 1 auto} .rva .mynote{flex:1 0 100%;min-height:44px}
     #list{overflow:visible}
     .row{grid-template-columns:28px 1fr}
     .flag{text-align:left}
     #rvbox{flex:none}
-    .right{padding:0;background:none}
+    .right{display:block;padding:0;background:none}      /* as tall as the list: the player can only stick inside its parent */
     .pnl{border-radius:0;border-left:0;border-right:0;overflow:visible}
     #rvlist{overflow:visible}
     #split{display:none}
@@ -197,6 +217,11 @@
     .tm{grid-column:2;flex-direction:row;gap:6px}.tm .ar{display:inline}
     .bdy{grid-column:1 / -1}
     #drop{inset:120px 12px 12px}
+    body:not(.ready):not(.hasrv) #drop{min-height:60vh;margin:16px 12px}
+    body.ready #drop{inset:auto 12px 12px;flex-direction:row;justify-content:space-between;text-align:left}
+    body.ready.hassel #drop{display:none}
+    body.nomedia .stage,body.nomedia .ctrl{display:none} body.ready.nomedia{padding-bottom:110px} body.ready.nomedia #toast{bottom:100px}
+    #draft button,#clash button{min-height:40px;padding:6px 14px;margin-top:6px}
   }
 </style></head>
 <body data-job="" data-rv="">
@@ -217,10 +242,10 @@
   <div class="left">
     <div class="stage"><video id="media" playsinline preload="metadata"></video><div id="cue" style="display:none"></div></div>
     <div class="ctrl">
-      <button class="btn" id="pp" title="Space">▶</button>
+      <button class="btn" id="pp" title="Space" aria-label="Play or pause">▶</button>
       <button class="btn sm" id="back2" title="←">−2s</button>
       <button class="btn sm" id="fwd2" title="→">+2s</button>
-      <input type="range" id="seek" class="seekbar" min="0" max="1000" step="1" value="0">
+      <input type="range" id="seek" class="seekbar" aria-label="Position" min="0" max="1000" step="1" value="0">
       <span id="clock">0:00:00.000</span>
       <select id="rate" title="Playback speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>
       <button class="btn sm" id="bkeys" title="Shortcuts">?</button>
@@ -228,6 +253,7 @@
     <div class="selbar off" id="selbar">
       <div class="hd"><b id="selinfo"></b><span id="sd"></span>
         <button class="btn sm" id="bplay" title="R">▶ Play this entry</button>
+        <button class="btn sm" id="bedit" title="Enter">✎ Edit text</button>
         <button class="btn sm" id="seltog" style="margin-left:auto"></button></div>
       <div class="grp">
         <span class="tbox"><span class="l">Start</span><button class="btn" id="sm">−0.1</button><code id="ss">—</code><button class="btn" id="sp">+0.1</button><button class="btn" id="bss" title="[">set to now</button></span>
@@ -241,7 +267,7 @@
         <button class="btn sm" id="bundo" title="Ctrl+Z">↶ Undo</button>
         <button class="btn sm" id="bredo" title="Ctrl+Y">↷ Redo</button>
       </div>
-      <div class="shift">Shift all subtitles <input id="offset" type="text" inputmode="decimal" placeholder="-0.5"> s <button class="btn sm" id="bshift">Apply</button></div>
+      <div class="shift"><label for="offset">Shift all subtitles</label> <input id="offset" type="text" inputmode="decimal" placeholder="-0.5"> s <button class="btn sm" id="bshift">Apply</button></div>
     </div>
     <div class="keys"><kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> ±2 s (Shift ±0.5) · <kbd>↑</kbd><kbd>↓</kbd> prev/next entry · <kbd>Enter</kbd> edit text · <kbd>[</kbd><kbd>]</kbd> set start/end · <kbd>R</kbd> play entry · <kbd>S</kbd> 0.75× slow · <span class="rvkeys"><kbd>N</kbd>/<kbd>Shift+N</kbd> next/prev item · <kbd>P</kbd> play range · <kbd>1</kbd>–<kbd>9</kbd> pick candidate · </span><kbd>Ctrl+Z</kbd> undo · <kbd>Ctrl+S</kbd> save as</div>
   </div>
@@ -259,13 +285,13 @@
   </div>
 </div>
 <div id="drop">
-  <div class="big">Drop the video (or audio) and the .srt here</div>
+  <div class="big"><span class="mouse">Drop the video (or audio) and the .srt here</span><span class="touch">Open the video (or audio) and the .srt</span></div>
   <div class="sub">The video plays only in your browser and is never uploaded. Any format the browser plays works: mp4 / webm / mp3 / m4a / wav and so on.</div>
   <div class="need" id="needmedia">No video/audio yet</div>
   <div class="need" id="needsrt">No subtitles yet</div>
   <label class="btn pri pick">Choose files…<input type="file" id="pick2" multiple accept="video/*,audio/*,.srt,.txt,.json"></label>
 </div>
-<div id="toast"></div>
+<div id="toast" role="status"></div>
 <script>function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
@@ -433,11 +459,19 @@ function lintZh(m) {
       return m.replace(re, zh);
   return m;
 }
+function withoutText(said, text) {
+  for (const l of text.split(`
+`))
+    if (l && said.endsWith(":" + l))
+      return said.slice(0, -l.length - 1);
+  return said;
+}
 
 const $ = (id) => document.getElementById(id);
 const JOB = document.body.dataset.job || "";
 const RV = document.body.dataset.rv || "";
 let RVDATA = null;
+const SMALL = matchMedia("(max-width:860px)");      // one column, as on a phone (see the end of the css)
 const media = $("media");
 let subs = [];            // [{start,end,text}]
 let srtName = "", sel = -1, editing = -1, dirty = false, follow = true;
@@ -504,7 +538,7 @@ function updateEmpty() {
   $("drop").style.display = hasMedia && hasSubs ? "none" : "";
   $("needmedia").style.display = hasMedia ? "none" : "";
   $("needsrt").style.display = hasSubs ? "none" : "";
-  document.body.classList.toggle("ready", hasMedia || hasSubs);
+  document.body.classList.toggle("ready", hasMedia || hasSubs); document.body.classList.toggle("nomedia", !hasMedia);
 }
 document.addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("dragging"); });
 document.addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("dragging"); });
@@ -722,7 +756,7 @@ function renderReview() {
       (it.kind !== "info" ? '<button class="btn sm ok' + (it.status === "done" ? " on" : "") + '" data-a="d" data-n="' + idx + '" title="Keep the current text (or the chosen candidate)">✓ Accept</button>' +
       '<button class="btn sm nt' + (it.status === "noted" ? " on" : "") + '" data-a="m" data-n="' + idx + '" title="Don’t keep the current text; change it as the note says (writing a note selects this)">✎ Note</button>' +
       '<button class="btn sm' + (it.status === "skipped" ? " on" : "") + '" data-a="s" data-n="' + idx + '" title="Leave it">✕ Skip</button>' : "") +
-      '<input class="mynote" data-n="' + idx + '" placeholder="' + (it.kind === "info" ? "Note (optional)" : "Note: writing one marks this as Noted, to be changed as you wrote") + '" value="' + esc(it.myNote) + '"></div></div>';
+      '<input class="mynote" aria-label="Noted" data-n="' + idx + '" placeholder="' + (it.kind === "info" ? "Note (optional)" : "Note: writing one marks this as Noted, to be changed as you wrote") + '" value="' + esc(it.myNote) + '"></div></div>';
   }).join("") || '<div class="none">No items under this filter</div>';
 }
 function initReview(data, file) {
@@ -766,9 +800,9 @@ applySubOpen();
   sp.addEventListener("pointerup", () => { if (!drag) return; drag = false; document.body.classList.remove("resizing"); LS("rvh", String(Math.round(box.getBoundingClientRect().height))); });
   sp.addEventListener("dblclick", () => { document.body.style.removeProperty("--rvh"); LS("rvh", ""); });
 })();
-// Timing tools fold away (folded by default on review pages, open in the plain editor).
+// Timing tools fold away (folded by default on review pages and phones, open in the plain editor).
 const selKey = "selfold." + (RV ? "rv" : "ed");
-let selFold = LS(selKey) == null ? !!RV : LS(selKey) === "1";
+let selFold = LS(selKey) == null ? !!RV || SMALL.matches : LS(selKey) === "1";
 function applySelFold() { document.body.classList.toggle("selfold", selFold); $("seltog").textContent = selFold ? "Timing / split and merge ▸" : "Hide timing ▴"; }
 $("seltog").addEventListener("click", () => { selFold = !selFold; LS(selKey, selFold ? "1" : "0"); applySelFold(); });
 applySelFold();
@@ -834,15 +868,16 @@ function rowHtml(e, i) {
   let text = esc(e.text).replace(/\n/g, "<br>");
   for (const m of lw) if (m.x) text = text.split(esc(m.x)).join('<mark>' + esc(m.x) + '</mark>');
   const body = editing === i
-    ? '<textarea id="ed" rows="2">' + esc(e.text) + '</textarea><div class="edh">Enter new line · Ctrl+Enter or click outside to save · Esc cancel' + (inZh ? " · at most 26 per line" : "") + '</div>'
+    ? '<textarea id="ed" rows="2">' + esc(e.text) + '</textarea><div class="edh"><span class="mouse">Enter new line · Ctrl+Enter or click outside to save · Esc cancel</span><span class="touch">Tap outside to save</span>' + (inZh ? " · at most 26 per line" : "") + '</div>'
     : '<div class="tx">' + (text || '<span class="emptytx">(empty)</span>') + '</div>';
+  const why = i === sel ? L.filter(r => r.sev !== "INFO").map(r => '<div>' + esc(withoutText(lintZh(r.msg), e.text)) + '</div>').join("") : "";
   const fl = flagsFor(i);
   const flag = fl.length ? '<span class="flag' + (fl.every(x => x.status || x.kind === "info") ? " ok" : "") + '" title="' + esc(fl.map(x => x.id + " " + x.q).join("\n")) + '">⚑ ' + esc(fl.map(x => x.id).join(" ")) + '</span>' : "";
   return '<div class="row' + (i === sel ? " sel" : "") + (sev ? " s" + sev : "") + (fl.length ? " flagged" : "") + '" data-i="' + i + '">' +
     '<div class="no">' + (i + 1) + flag + '</div>' +
     '<div class="tm"><span>' + clock(e.start, true) + '</span><span class="ar">→</span><span>' + clock(e.end, true) + '</span>' +
     '<span class="du' + (dur < 1.2 ? " short" : "") + '">' + dur.toFixed(1) + 's</span></div>' +
-    '<div class="bdy">' + body + '<div class="bds">' + badges + '</div></div></div>';
+    '<div class="bdy">' + body + '<div class="bds">' + badges + '</div>' + (why ? '<div class="why">' + why + '</div>' : "") + '</div></div>';
 }
 function renderList() {
   const list = $("list");
@@ -854,7 +889,7 @@ function renderList() {
 }
 function renderSel() {
   const e = subs[sel];
-  $("selbar").classList.toggle("off", !e);
+  $("selbar").classList.toggle("off", !e); document.body.classList.toggle("hassel", !!e);
   if (!e) { $("selinfo").textContent = "Click an entry to adjust its timing"; return; }
   $("selinfo").textContent = "#" + (sel + 1);
   $("ss").textContent = clock(e.start); $("se").textContent = clock(e.end);
@@ -878,7 +913,7 @@ function cueAt(ms) {
 function drawOverlay(force) {
   const ms = media.currentTime * 1000;
   const c = cueAt(ms);
-  $("clock").textContent = clock(ms) + (media.duration ? " / " + clock(media.duration * 1000) : "");
+  $("clock").textContent = clock(ms, SMALL.matches) + (media.duration ? " / " + clock(media.duration * 1000, SMALL.matches) : "");
   if (media.duration && !seeking) $("seek").value = Math.round(1000 * media.currentTime / media.duration);
   if (c === lastCue && !force) return;
   lastCue = c;
@@ -1062,6 +1097,7 @@ $("bss").onclick = () => setHere("s"); $("bse").onclick = () => setHere("e");
 $("sm").onclick = () => nudge("s", -100); $("sp").onclick = () => nudge("s", 100);
 $("em").onclick = () => nudge("e", -100); $("ep").onclick = () => nudge("e", 100);
 $("bsplit").onclick = splitSel; $("bmerge").onclick = mergeNext; $("bdel").onclick = delSel; $("bins").onclick = insertAfter;
+$("bedit").onclick = () => { if (subs[sel]) startEdit(sel); };
 $("bplay").onclick = () => { const e = subs[sel]; if (!e) return; seek(e.start); media.play(); stopAt = e.end / 1000; };
 $("bundo").onclick = undo; $("bredo").onclick = redo;
 $("bshift").onclick = shiftAll;

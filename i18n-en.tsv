@@ -15,7 +15,6 @@ Chrome(通常读不到)	Chrome (usually unreadable)
 这台电脑有 NVIDIA 显卡,但 Whisper 只能用处理器,转写会很慢。到「设置」里的安装页下载显卡版。	This PC has an NVIDIA graphics card, but Whisper can’t use it yet, so transcribing will be slow. Get the graphics-card version on the setup page (see Settings).
 模型文件夹里没有模型(	No models in the models folder (
 )。到「设置」里的安装页下载,或在 config.json 设 modelsDir。	). Download one on the setup page (see Settings), or set modelsDir in config.json.
-找不到 large-v3 模型(其他模型仍可用)。	The large-v3 model was not found (other models still work).
 缺少 ffmpeg/ffprobe,下载的音频无法转换给 Whisper。	ffmpeg/ffprobe is missing, so downloaded audio can’t be converted for Whisper.
 bin\\ 里缺少 yt-dlp.exe。	yt-dlp.exe is missing from bin\\.
 缺少解 YouTube 验证用的程序(bun.exe 或 deno.exe),YouTube 下载多半会失败。	The program that answers YouTube’s check (bun.exe or deno.exe) is missing; YouTube downloads will probably fail.
@@ -30,8 +29,10 @@ Windows 的加密保护让程序读不到 Edge/Chrome 的登录,这个改设置�
 找不到解 YouTube 验证用的程序。请确认 bin\\ 里有 bun.exe 或 deno.exe。	The program that answers YouTube’s check was not found. Make sure bin\\ has bun.exe or deno.exe.
 解不开 YouTube 的验证,通常是 yt-dlp 太旧。在「设置」里点「更新 yt-dlp」,再重试。	Couldn’t solve YouTube’s check; usually yt-dlp is too old. Click Update yt-dlp in Settings, then retry.
 这个视频不公开(私人、会员专属或地区限制),无法下载。	This video isn’t public (private, members-only or region-locked), so it can’t be downloaded.
-用处理器转写时内存不够。关掉一些程序,或换小一点的模型(distil-large-v3 约省一半)。正常应该用显卡,日志里写着为什么没有用上。	Not enough memory to transcribe on the processor. Close some programs or pick a smaller model (distil-large-v3 needs about half). It should normally use the graphics card; the log shows why it did not.
-显卡内存不够。关掉其他占用显卡的程序后重试,或换小一点的模型。	Not enough graphics memory. Close other programs that use the graphics card and retry, or pick a smaller model.
+用处理器转写时内存不够。关掉一些程序,或换小一点的模型(在「设置」里的安装页下载)。	Not enough memory to transcribe on the processor. Close some programs, or use a smaller model (get one on the setup page, see Settings).
+正常应该用显卡,日志里写着为什么没有用上。	␣It should normally use the graphics card; the log shows why it did not.
+这台电脑的处理器太旧,运行不了 Whisper。请在另一台电脑上运行 Linecue。	This PC’s processor is too old for Whisper. Run Linecue on another PC.
+显卡内存不够。关掉其他占用显卡的程序后重试,或换小一点的模型(在「设置」里的安装页下载)。	Not enough graphics memory. Close other programs that use the graphics card and retry, or use a smaller model (get one on the setup page, see Settings).
 用显卡的 Whisper 启动失败,通常是少了 NVIDIA 的 CUDA 运行库。在运行 Linecue 的电脑上运行 yt-srt.bat setup。	Whisper could not start on the graphics card, usually because NVIDIA’s CUDA libraries are missing. On the PC running Linecue, run yt-srt.bat setup.
 找不到这个文件:	File not found:␣
 缺少$	Missing $
@@ -103,8 +104,9 @@ review.json 不是合法 JSON:	review.json is not valid JSON:␣
 # ---------------------------------------------------------------- server: main page
 显卡加速	Using the graphics card
 没有用显卡(较慢)	Without a graphics card (slower)
+。NVIDIA 驱动太旧:更新驱动后,到安装页下载显卡版	. The NVIDIA driver is too old: update it, then get the graphics-card version on the setup page
 视频和录音 → 字幕	Video and audio → subtitles
-贴上 YouTube 链接,可以一次贴多个,也可以贴播放清单…	Paste YouTube links or a playlist…
+贴上 YouTube 链接或播放清单…	Paste YouTube links or a playlist…
 开始转写	Transcribe
 模型	Model
 语言	Language
@@ -151,7 +153,6 @@ YouTube 官方字幕	YouTube subtitles
 复查进度	review progress
 ✓ 已对上校对后的字幕(	✓ matched to your corrected subtitles (
 条)	␣entries)
-还没有校对后的字幕	no corrected subtitles yet
 干净版 .srt	clean .srt
 标记版 .srt	marked .srt
 在浏览器中查看	view in the browser
@@ -260,6 +261,10 @@ YouTube 官方字幕	YouTube subtitles
 调时间 / 拆分合并 ▸	Timing / split and merge ▸
 收起调时间 ▴	Hide timing ▴
 Enter 换行 · Ctrl+Enter 或点外面保存 · Esc 取消	Enter new line · Ctrl+Enter or click outside to save · Esc cancel
+点外面就保存	Tap outside to save
+✎ 改字	✎ Edit text
+播放/暂停	Play or pause
+播放位置	Position
 (空)	(empty)
 没有符合条件的条目	No matching entries
 点选一条字幕来调整时间	Click an entry to adjust its timing
@@ -296,6 +301,7 @@ Enter 换行 · Ctrl+Enter 或点外面保存 · Esc 取消	Enter new line · Ct
 载入的是这个任务的校对后的字幕	Loaded this job’s corrected subtitles
 载入的是原始转写字幕(还没有校对过)	Loaded the transcription as it was made (not corrected yet)
 审阅 ·	Review ·
+编辑器	Editor
 字幕编辑器	Subtitle editor
 — 字幕编辑	— subtitle editor
 ♪ 仅音频	♪ audio only
@@ -339,6 +345,7 @@ Enter 换行 · Ctrl+Enter 或点外面保存 · Esc 取消	Enter new line · Ct
 只看有问题的	Only problems
 跟随播放	Follow playback
 把视频(或音频)和 .srt 拖到这里	Drop the video (or audio) and the .srt here
+打开视频(或音频)和 .srt	Open the video (or audio) and the .srt
 视频只在你的浏览器里播放,不会上传。支持 mp4 / webm / mp3 / m4a / wav 等浏览器能播的格式。	The video plays only in your browser and is never uploaded. Any format the browser plays works: mp4 / webm / mp3 / m4a / wav and so on.
 还没有视频/音频	No video/audio yet
 还没有字幕	No subtitles yet
@@ -389,7 +396,7 @@ $2 秒)	$2 s)
 听该词,必要时改字	listen to the word; fix it if needed
 仍是错误写法]	␣still has the wrong form]
 已不含该写法]	␣no longer has that form]
-常见错字	Common mistake
+常见错字	Common mistakes
 已修正,可略过	fixed; can skip
 按错字表应为「	your list says it should be ‘
 仍含]	␣still has it]
@@ -485,12 +492,20 @@ DTW 逐字对齐: $	Precise word timing (DTW): $
 原始转写 .srt	the transcription .srt
 .whisper.json  whisper.cpp 完整 JSON(每个 token 的概率)	.whisper.json  whisper.cpp’s full JSON (each token’s probability)
 已提供	given
-未提供校对后的字幕 · 编号是原始转写的编号	no corrected subtitles given · the numbers are the transcription’s
+仅供参考	for reference
++ 加上校对后的字幕	+ Add your corrected subtitles
+还没有的话,编号就是原始转写的编号	Without them, the numbers are those of the original transcript
+这是原始转写,还没校对过,所以这些不算进总清单。	This is the original transcript, not corrected yet, so these are not counted under Everything.
+播放这一段	Play this part
+还没有常见错字表。	No list of common mistakes yet.
+加一份	Add one
+清单	Lists
+把握度	Confidence
+Whisper 的把握低于这里的词会列出来。	Words Whisper was less sure of than this are listed.
+选择 .srt…	Choose .srt…
 常见错字表	Common corrections
 本任务	this job
 默认	default
-实词 &lt;	main words &lt;
-· 虚词 &lt;	· small words &lt;
 Whisper 置信度	Whisper confidence
 播放这一段(前后各多 1.5 秒)	Play this part (with 1.5 s either side)
 从这里开始连续播放	Play on from here
@@ -539,7 +554,6 @@ half-width - at line start (use 全角 －)	half-width - at line start (use the 
 程序文件夹	program folder
 .lint.txt      字幕规范检查:$	.lint.txt      subtitle check of $
 (ERR = 必须修改,WARN = 建议查看)	␣(ERR = must fix, WARN = worth checking)
-· 建议查看	· worth checking
 在见=	recieve=
 再见	receive
 我的 Tailscale 设备	My Tailscale devices
@@ -710,7 +724,9 @@ Tailscale 没有照做	Tailscale did not do it
 读不出这个文件里的声音:可能没有声音、已经损坏,或不是影音文件。	Could not read any sound from this file: it may have no sound, be damaged, or not be a media file.
 选影音文件…	Choose media files…
 或把文件拖到这一页,就在这台电脑上转写。	or drop them on this page. They are transcribed on this PC.
-或把文件拖到这一页。文件会传到	or drop them on this page. They are sent to
+选项	Options
+或把文件拖到这一页。	or drop them on this page.
+文件会传到	They are sent to
 上转写。	and transcribed there.
 用这台电脑的显卡	Using this PC’s graphics card
 用这台电脑,没有用显卡(较慢)	Using this PC, without a graphics card (slower)
@@ -750,7 +766,12 @@ Whisper 的「耳朵」	What Whisper listens with
 等待中	Waiting
 有些没有下载成功。再试一次会跳过已经好的。	Some downloads did not finish. Trying again skips what is already there.
 有新版 Linecue	New version of Linecue:
-到设置页更新	Update it in Settings
+看看有什么新内容	See what’s new
+在运行 Linecue 的电脑上更新。	Update it on the PC running Linecue.
+等文件上传完再更新。	Wait until the files are uploaded, then update.
+已更新到	Updated to
+。刷新页面就会用上。	. Refresh this page to use it.
+✓ 已更新到	✓ Updated to
 连不上 GitHub,稍后再试	Could not reach GitHub. Try again later
 没有可以退回的版本	There is no earlier version to go back to
 更新	Updates
@@ -786,11 +807,19 @@ Whisper 的「耳朵」	What Whisper listens with
 最快	Fast
 错字比较多	More mistakes to correct
 一小时的录音大约要 20 到 40 分钟;错字比较多	About 20 to 40 minutes for an hour of speech; more mistakes to correct
+给旧电脑	For older PCs
+最省时间和内存,但错字多得多	Needs the least time and memory, but makes many more mistakes
+这台电脑的内存可能不够	This PC may not have enough memory
+再下载一个模型	Get another model
 选一种转写方式,其余的会自动下载好。只需要做一次。	Choose how to transcribe. Everything else is downloaded for you. You only do this once.
 下载还缺的东西。只需要做一次。	Download what is still missing. You only do this once.
 要多准,还是要多快	Accuracy or speed?
-这台电脑有 NVIDIA 显卡,转写会很快。	This PC has an NVIDIA graphics card, so transcribing is fast.
-这台电脑没有 NVIDIA 显卡,会用处理器转写,比较慢。	This PC has no NVIDIA graphics card, so the processor does the work, which is slower.
+会用这台电脑的显卡	Uses this PC’s graphics card,
+,转写很快。	, so transcribing is fast.
+这台电脑的显卡	This PC’s graphics card,
+要先更新驱动才能用:到 nvidia.com 更新,再重新打开这一页。不更新也行,会用处理器转写,比较慢。	, needs a newer driver first: get it from nvidia.com, then open this page again. You can also go on without it; the processor then does the work, which is slower.
+太旧或内存太小,会用处理器转写,比较慢。	, is too old or has too little memory, so the processor does the work, which is slower.
+会用处理器转写,比较慢。能加速的只有 NVIDIA 显卡,AMD 和 Intel 的暂时用不上。	The processor does the work, which is slower. Only NVIDIA graphics cards can speed it up; AMD and Intel ones cannot be used yet.
 都准备好了	All set
 在主页面贴上 YouTube 链接,或把影音文件拖进去,就能开始。	Paste a YouTube link on the main page, or drop a video or audio file on it, to begin.
 会下载什么	What gets downloaded

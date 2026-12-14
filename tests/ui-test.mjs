@@ -7,7 +7,7 @@ import { pageShell } from "../webapp.js";
 
 let fail = 0;
 const ok = (name, cond, extra = "") => { if (!cond) { fail++; console.log("FAIL", name, extra); } };
-const PAGES = ["webapp.js", "yt-srt-server.js", "settings.js", "devices.js", "i18n.js", "lowconf.js", "editor.js",
+const PAGES = ["webapp.js", "yt-srt-server.js", "settings.js", "devices.js", "i18n.js", "lowconf.js", "subtitles.js", "editor.js",
   ...readdirSync(join(import.meta.dir, "..", "server")).map((f) => "server/" + f)];
 const defined = new Set([...BASE_CSS.matchAll(/--([\w-]+):/g)].map((m) => m[1]));
 const hex = new Map(Object.entries(COLORS).map(([k, v]) => [v.toLowerCase(), k]));

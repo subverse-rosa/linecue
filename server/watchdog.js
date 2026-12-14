@@ -20,8 +20,7 @@ export function watchdogIsOld() {
   try { return process.platform === "win32" && process.env.YTSRT_WATCHDOG !== hash(); } catch { return false; }
 }
 
-// supervised: whether there is a watchdog. The oldest ones do not set YTSRT_SUPERVISED, so the
-// server also looks for the process (yt-srt-server.js).
+// supervised: whether there is a watchdog.
 export function refreshWatchdog(supervised) {
   const note = join(RUN_DIR, "watchdog-refresh.json");
   if (!supervised || !existsSync(script) || !watchdogIsOld()) return;

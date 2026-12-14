@@ -21,10 +21,15 @@ How the code is laid out, tested and released. For using Linecue see [the guide]
 | `limits.js` | how large a request may be, how often one device may ask, how long the queue may get |
 | `server\setup.js` | the first-run page that downloads what is missing (it runs `yt-srt.ps1 setup`) |
 | `server\update.js`, `script.js` | new versions from GitHub releases; running `yt-srt.ps1` from the server |
+| `server\update-page.js` | the page script for updating, used by the main page and Settings |
+| `server\hardware.js` | what this PC can do: its graphics card, memory and processor, and which model suits them |
 | `server\watchdog.js` | after an update, replaces a watchdog that still runs the older `yt-srt.ps1` |
 | `server\env.js`, `access.js` | where things are on this computer; the MCP key and the allowed folders |
-| `server\reviews.js`, `mcp-tools.js`, `home.js`, `modules.js`, `legacy.js` | review sessions and the inbox; what MCP can do; the main page; private modules; removing an old version's supervisor |
-| `lowconf.js`, `editor.js` | the confidence report, the subtitle editor |
+| `server\reviews.js`, `mcp-tools.js`, `home.js`, `modules.js` | review sessions and the inbox; what MCP can do; the main page; private modules |
+| `subtitles.js` | reading an .srt, and the subtitle rules (also used inside the editor) |
+| `lowconf.js` | how sure Whisper was: what is worth listening to in a job |
+| `server\report-page.js`, `pack.js`, `audio.js` | the Review page; the download package; a job's sound |
+| `editor.js` | the subtitle editor |
 | `guard.js` | which requests are accepted and where the server listens (see below) |
 | `files.js` | `writeAtomic`: every save goes to a temporary file first and then replaces the old one, so a crash or power cut never leaves half a file |
 | `ui.js` | the look every page shares: colours, fonts, buttons, cards (change a colour here and it changes everywhere). The page shell is `pageShell` in `webapp.js` |
@@ -53,7 +58,7 @@ The server watches its `.js` files (beside `yt-srt-server.js` and in `server\`) 
 after any job that is running. `AUTO_RELOAD=0` turns that off. It exits with code 0 to say that this was
 deliberate; the watchdog then starts it at once, and waits longer each time only after a crash.
 
-After changing `editor.js` or `lowconf.js`, rebuild the standalone editor: `bun scripts/build-standalone-editor.mjs`.
+After changing `editor.js` or `subtitles.js`, rebuild the standalone editor: `bun scripts/build-standalone-editor.mjs`.
 
 To change or add English: edit `i18n-en.tsv` (one line per text, Chinese, a tab, English; write a
 space at either end as `␣`), then run `bun scripts/i18n-check.mjs`. It lists Chinese in the code

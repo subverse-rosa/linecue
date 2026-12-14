@@ -60,7 +60,14 @@ if (name === "ffmpeg") {
   process.exit(0);
 }
 if (name === "ffprobe") { console.log("5.680000"); process.exit(0); }
+if (name === "nvidia-smi") {                   // YTSRT_STUB_SMI: the cards; "old:" an old driver, which does not know compute_cap
+  const said = process.env.YTSRT_STUB_SMI || "", old = said.startsWith("old:");
+  if (!said || (old && args.join().includes("compute_cap"))) { console.log("Field is not a valid field to query."); process.exit(2); }
+  console.log(said.replace("old:", "").replaceAll("|", "\r\n"));
+  process.exit(0);
+}
 if (name === "whisper-cli") {
+  if (process.env.YTSRT_STUB_NOGPU && process.execPath.includes("whisper-gpu")) console.error("whisper_backend_init_gpu: no GPU found");
   const base = after("-of");
   if (!base) { console.error("stub whisper: no -of"); process.exit(2); }
   for (const p of [0, 50, 100]) console.error(`whisper_print_progress_callback: progress = ${p}%`);

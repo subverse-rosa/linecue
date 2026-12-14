@@ -1,6 +1,10 @@
-// bun tests/subtitles-test.mjs — the subtitle rules (lint in lowconf.js): which hold for which language.
-import { lint, lintZh, parseSrt, textLang } from "../lowconf.js";
+// bun tests/subtitles-test.mjs — the subtitle rules (lint in subtitles.js): which hold for which language.
+import { lint, lintZh, parseSrt, textLang } from "../subtitles.js";
+import { inLang, loadReview } from "../lowconf.js";
 import { localize } from "../i18n.js";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 let fail = 0;
 const ok = (name, cond, extra = "") => { if (!cond) { fail++; console.log("FAIL", name, extra); } };
@@ -33,6 +37,18 @@ for (const m of [...zh, ...says("word ".repeat(20).trim(), [line, 700])].map((x)
 const en = new Function("return (" + localize(lintZh.toString(), "en") + ")")();
 ok("in English", en("text length 99>84: will not fit two lines") === "99 characters, more than 84: too long for two lines" && en("0.70s <0.8s (not a speaker-reply)") === "shown for only 0.70 s (< 0.8 s)", en("0.70s <0.8s (not a speaker-reply)"));
 ok("a file", parseSrt("1\n00:00:00,000 --> 00:00:01,000\nHi\n").entries.length === 1);
+
+// the Review page tells its lists apart by the first letter of a finding's key, in either language
+for (const l of ["zh", "en"]) {
+  const deck = { hasCur: true, words: [{ ms: 1, x: "a", p: 0.1, pre: "", post: "" }], hits: [{ ms: 2, wrong: "a", right: "b", pre: "", post: "" }], curHits: [{ ms: 3, n: 1, wrong: "a", right: "b", text: "a" }],
+    gaps: [{ ms: 4, kind: "long", len: 2000, a: 1, b: 2, aStart: 0 }], lint: [{ n: 1, ms: 5, sev: "ERR", msg: ">2 lines", text: "a" }] };
+  const keys = inLang(l).buildListen(deck, 0.5, 0.2).map((r) => r.key[0]).join("");
+  ok("findings keep their letter: " + l, keys === "wkcgl", keys);
+}
+const dir = mkdtempSync(join(tmpdir(), "yt-srt-marks-"));
+writeFileSync(join(dir, "review.json"), '{"L|1|>2 lines":"done","w|1|a":"skip"}');
+ok("marks from before 2026-12-14 still count", JSON.stringify(loadReview(dir)) === '{"l|1|>2 lines":"done","w|1|a":"skip"}', JSON.stringify(loadReview(dir)));
+rmSync(dir, { recursive: true, force: true });
 
 console.log(fail ? `${fail} failed` : "all passed");
 process.exit(fail ? 1 : 0);

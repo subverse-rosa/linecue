@@ -36,7 +36,7 @@ param(
   [switch]$Public,      # use the download-based setup even when a private setup exists
   [switch]$DryRun,      # look up what would be downloaded, change nothing
   [switch]$Cpu,         # skip the GPU (CUDA) whisper build
-  [ValidateSet('', 'large-v3', 'large-v3-turbo', 'medium', 'small')]
+  [ValidateSet('', 'large-v3', 'large-v3-turbo', 'medium', 'small', 'base')]
   [string]$Model = '',
   [ValidateSet('', 'firefox', 'file', 'none')]
   [string]$Login = '',
@@ -139,15 +139,16 @@ function Log ($m) {
 }
 
 # ---------------------------------------------------------------- helpers
-# Match on the FOLDER, not the script name. Any supervisor ever launched from this
-# directory - including the retired standalone watchdog.ps1 - refers to this path in
-# its command line, so this catches variants that a name-based filter misses.
-# Never matches this very process: restart would kill itself. Nor this script doing anything else
-# (setup, start, open): a new watchdog stops its rivals, and those are waiting for it.
+# Is this file or folder of ours named in a command line? (Literally: a folder may be called "a [b]".)
+function Test-Ours($commandLine) { "$commandLine".IndexOf($Root.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) -ge 0 }
+
+# The watchdogs of this folder: this script, started with "watchdog". Nothing else that mentions the
+# folder: that may be a window or a program of the person using this PC. Never this very process
+# (restart would kill itself), nor this script doing anything else (setup, start, open): a new
+# watchdog stops its rivals, and those are waiting for it.
 function Get-Watchdogs {
   Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" |
-    Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like "*$Root*" -and
-                   ($_.CommandLine -notmatch 'yt-srt\.ps1' -or $_.CommandLine -match 'yt-srt\.ps1["'']?\s+["'']?watchdog') }
+    Where-Object { $_.ProcessId -ne $PID -and (Test-Ours $_.CommandLine) -and $_.CommandLine -match '\\yt-srt\.ps1["'']?\s+["'']?watchdog\b' }
 }
 
 function Wait-PortFree([int]$p, [int]$seconds = 15) {
@@ -165,7 +166,7 @@ function Get-Servers {
 }
 function Get-Workers {
   Get-CimInstance Win32_Process -Filter "Name='whisper-cli.exe' OR Name='yt-dlp.exe'" |
-    Where-Object { $_.CommandLine -like "*$Root*" }
+    Where-Object { Test-Ours $_.CommandLine }
 }
 function Get-Url {
   if (-not (Test-Path $SrvJson)) { return $null }
@@ -202,10 +203,10 @@ function Kill-All {
 # ================================================================== SETUP
 # "setup" runs the private setup when private\launcher.ps1 provides one (use -Public to skip it),
 # otherwise the public one below: it downloads what Linecue needs into the data folder.
-#   bun       oven-sh/bun latest release           (only if no bun.exe is found)
+#   bun       oven-sh/bun latest release           (only if no bun.exe is found; the build that also runs on older processors)
 #   yt-dlp    yt-dlp/yt-dlp latest release         -> bin\yt-dlp.exe
 #   ffmpeg    BtbN/FFmpeg-Builds, LGPL build       -> bin\ffmpeg\  (only if not on PATH)
-#   whisper   ggml-org/whisper.cpp latest release  -> bin\whisper-gpu\ (CUDA, if an NVIDIA GPU) + bin\whisper-cpu\
+#   whisper   ggml-org/whisper.cpp latest release  -> bin\whisper-gpu\ (CUDA, if Get-Card finds a card it can use) + bin\whisper-cpu\
 #   model     huggingface.co/ggerganov/whisper.cpp -> models\ggml-<name>.bin
 # Each piece is skipped when already there (-Force fetches it again). GitHub assets are checked
 # against the SHA-256 GitHub publishes for them, models against the one Hugging Face reports.
@@ -216,6 +217,7 @@ $ModelChoices = [ordered]@{
   'large-v3-turbo' = 'nearly as accurate, several times faster (about 1.6 GB)'
   'medium'         = 'middle ground (about 1.5 GB)'
   'small'          = 'for computers without a GPU (about 0.5 GB)'
+  'base'           = 'for old computers; many more mistakes (about 0.15 GB)'
 }
 $script:SetupFailed = $false
 
@@ -364,6 +366,30 @@ function Set-ConfigValue($key, $value) {
   $true
 }
 
+# Windows on ARM? Asked of Windows itself: in an x64 console there, the environment says AMD64.
+function Test-Arm {
+  if ($env:YTSRT_ARCH) { return $env:YTSRT_ARCH -eq 'ARM64' }
+  try { (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment').PROCESSOR_ARCHITECTURE -eq 'ARM64' } catch { $false }
+}
+# The NVIDIA card and whether the CUDA 12 build can use it. The same rule as readCards in server\hardware.js.
+function Get-Card {
+  $smi = @($env:YTSRT_SMI, "$env:SystemRoot\System32\nvidia-smi.exe", "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe") |
+    Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+  if (-not $smi) { $smi = (Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue).Source }
+  if (-not $smi) { return $null }
+  foreach ($also in ',compute_cap', '') {                # an old driver does not know compute_cap
+    $said = try { & $smi "--query-gpu=name,memory.total,driver_version$also" '--format=csv,noheader,nounits' } catch { $null }
+    $cards = foreach ($l in @($said)) {
+      if ("$l".Trim() -match '^(.+?),\s*(\d+),\s*(\d+)\.[\d.]+(?:,\s*(\d+)\.\d+)?$') {
+        $why = if ($Matches[4] -and [int]$Matches[4] -lt 5) { 'old' } elseif ([int]$Matches[2] -lt 1900) { 'memory' } elseif ([int]$Matches[3] -lt 528) { 'driver' } else { '' }
+        [pscustomobject]@{ name = $Matches[1]; mb = [int]$Matches[2]; why = $why }
+      }
+    }
+    if ($cards) { return $cards | Sort-Object @{ e = { [bool]$_.why } }, @{ e = 'mb'; Descending = $true } | Select-Object -First 1 }
+  }
+  $null
+}
+
 function Do-PublicSetup {
   if ($DryRun) { Run-PublicSetup; return }
   # one at a time: a second one would write to the same half-finished downloads
@@ -379,15 +405,16 @@ function Run-PublicSetup {
   $ModelsDir = CfgDir 'modelsDir'
   if (-not $DryRun) { New-Item -ItemType Directory -Force -Path $Bin, $ModelsDir | Out-Null }
 
-  $hasGpu = $false
-  if (-not $Cpu) {
-    if (Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue) { $hasGpu = $true }
-    else { try { $hasGpu = [bool](Get-CimInstance Win32_VideoController | Where-Object { $_.Name -match 'NVIDIA' }) } catch {} }
-  }
-  Info ("GPU (NVIDIA)   {0}" -f $(if ($Cpu) { 'skipped (-Cpu)' } elseif ($hasGpu) { 'found - will use the CUDA build' } else { 'none found - CPU only' }))
+  if (-not [Environment]::Is64BitOperatingSystem) { Bad 'Linecue needs a 64-bit Windows, and this one is 32-bit'; $script:SetupFailed = $true; return }
+  $arm = Test-Arm
+  $card = if (-not $Cpu -and -not $arm) { Get-Card }
+  $hasGpu = [bool]($card -and -not $card.why)
+  Info ("GPU (NVIDIA)   {0}" -f $(if ($Cpu) { 'skipped (-Cpu)' } elseif ($hasGpu) { "$($card.name), $($card.mb) MB - will use the CUDA build" }
+    elseif ($card) { "$($card.name) - CPU only: " + @{ old = 'the card is too old for CUDA 12'; memory = 'less than 2 GB of graphics memory'; driver = 'its driver is too old. Update it from nvidia.com and run setup again' }[$card.why] }
+    else { 'none that can be used - CPU only' }))
   Write-Host ''
 
-  Setup-Step 'bun' (Test-Path $Bun) { Pick-Asset (Get-Release 'oven-sh/bun') '^bun-windows-x64\.zip$' } {
+  Setup-Step 'bun' (Test-Path $Bun) { Pick-Asset (Get-Release 'oven-sh/bun') $(if ($arm) { '^bun-windows-aarch64\.zip$' } else { '^bun-windows-x64-baseline\.zip$' }) } {
     param($a)
     $ok = Install-Zip $a $Bin 'bun.exe' @('bun.exe')
     if ($ok) { $script:Bun = Join-Path $Bin 'bun.exe' }
@@ -395,14 +422,14 @@ function Run-PublicSetup {
   }
 
   $ytdlp = Join-Path $Bin 'yt-dlp.exe'
-  Setup-Step 'yt-dlp' (Test-Path $ytdlp) { Pick-Asset (Get-Release 'yt-dlp/yt-dlp') '^yt-dlp\.exe$' } {
+  Setup-Step 'yt-dlp' (Test-Path $ytdlp) { Pick-Asset (Get-Release 'yt-dlp/yt-dlp') $(if ($arm) { '^yt-dlp_arm64\.exe$' } else { '^yt-dlp\.exe$' }) } {
     param($a); Get-Download $a $ytdlp
   }
 
   $ffDir = Join-Path $Bin 'ffmpeg'
   $ffHave = ((Test-Path (Join-Path $ffDir 'ffmpeg.exe')) -and (Test-Path (Join-Path $ffDir 'ffprobe.exe'))) -or
             ((Get-Command ffmpeg.exe -ErrorAction SilentlyContinue) -and (Get-Command ffprobe.exe -ErrorAction SilentlyContinue))
-  Setup-Step 'ffmpeg' $ffHave { Pick-Asset (Get-Release 'BtbN/FFmpeg-Builds' 'latest') '^ffmpeg-master-latest-win64-lgpl\.zip$' } {
+  Setup-Step 'ffmpeg' $ffHave { Pick-Asset (Get-Release 'BtbN/FFmpeg-Builds' 'latest') $(if ($arm) { '^ffmpeg-master-latest-winarm64-lgpl\.zip$' } else { '^ffmpeg-master-latest-win64-lgpl\.zip$' }) } {
     param($a); Install-Zip $a $ffDir 'ffmpeg.exe' @('ffmpeg.exe', 'ffprobe.exe')
   }
 
@@ -419,7 +446,7 @@ function Run-PublicSetup {
     }
   }
   $cpuDir = Join-Path $Bin 'whisper-cpu'
-  Setup-Step 'whisper CPU' (Test-Path (Join-Path $cpuDir 'whisper-cli.exe')) { Pick-Asset (& $getW) '^whisper-bin-x64\.zip$' } {
+  Setup-Step 'whisper CPU' (Test-Path (Join-Path $cpuDir 'whisper-cli.exe')) { Pick-Asset (& $getW) $(if ($arm) { '^whisper-bin-win-cpu-arm64\.zip$' } else { '^whisper-bin-x64\.zip$' }) } {
     param($a); Install-Zip $a $cpuDir 'whisper-cli.exe'
   }
 
@@ -428,7 +455,7 @@ function Run-PublicSetup {
   $m = $Model
   if (-not $m -and (Wanted 'model') -and ($haveModels.Count -eq 0 -or $Force)) {
     $names = [string[]]$ModelChoices.Keys
-    $def = if ($hasGpu) { 0 } else { 3 }
+    $def = if (-not $hasGpu) { 3 } elseif ($card.mb -ge 5500) { 0 } elseif ($card.mb -ge 3500) { 1 } else { 3 }      # as advise() in server\hardware.js
     $m = if ($DryRun) { $names[$def] } else { Ask-Choice 'Which Whisper model?' $names ([string[]]$ModelChoices.Values) $def }
   }
   if ($m) {
@@ -733,7 +760,7 @@ function Do-Refresh {
 function Do-RefreshNow {
   Log 'replacing the watchdog with the updated one'
   Start-Sleep -Seconds 1
-  $old = @(Get-Watchdogs | Where-Object { $_.CommandLine -like '*yt-srt.ps1*watchdog*' })
+  $old = @(Get-Watchdogs)
   $srv = if (Test-Path $SrvJson) { try { (Get-Content $SrvJson -Raw | ConvertFrom-Json).pid } catch { $null } } else { $null }
   if ($srv) { Stop-Process -Id $srv -Force -ErrorAction SilentlyContinue }
   foreach ($w in $old) { Stop-Process -Id $w.ProcessId -Force -ErrorAction SilentlyContinue }
@@ -1111,7 +1138,7 @@ function Do-Watchdog {
     return
   }
 
-  # Clear out any rival supervisor from this folder (e.g. the retired watchdog.ps1)
+  # Clear out any other watchdog of this folder
   # before we start anything, or we'll fight it for the port.
   $rivals = @(Get-Watchdogs)
   foreach ($r in $rivals) {

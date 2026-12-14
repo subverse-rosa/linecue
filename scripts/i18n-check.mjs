@@ -8,7 +8,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const FILES = ["yt-srt-server.js", "editor.js", "lowconf.js", "mcp/mcp.js", "webapp.js", "settings.js", "config.js", "devices.js", "ui.js", "errors.js",
+const FILES = ["yt-srt-server.js", "editor.js", "lowconf.js", "subtitles.js", "mcp/mcp.js", "webapp.js", "settings.js", "config.js", "devices.js", "ui.js", "errors.js",
   ...readdirSync(join(ROOT, "server")).map((f) => "server/" + f)];
 const RUN = /[^"'`<>{}\n]*[　-〿一-鿿＀-￯][^"'`<>{}\n]*/g;
 const CJK = /[　-〿一-鿿＀-￯]/;

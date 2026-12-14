@@ -19,6 +19,7 @@ import { classifyRequest, clientAddress } from "./guard.js";
 import { L, localize } from "./i18n.js";
 import { TABLE } from "./config.js";
 import { FORM_CSS, formFields, formScript, saveBar } from "./server/settings-form.js";
+import { UPDATE_JS, plainVersion } from "./server/update-page.js";
 import { pageScript, pageShell } from "./webapp.js";
 import { esc } from "./ui.js";
 import { Problem } from "./errors.js";
@@ -52,11 +53,14 @@ export const isLocalRequest = (req, server) => requestKind(req, server) === "loc
 //        supervised, requestRestart(reason), busy(), mcp: () => ({ url, token }), updateYtdlp: async () => {...} }
 export function createSettings(ctx) {
   // A deployed copy records what was copied in DEPLOYED.json; a source folder has deploy-manifest.json.
-  const version = () => {
-    if (ctx.release) return ctx.release;
+  // Such a copy has no version number: people see the day it was copied, and the commit is the tooltip.
+  const copied = (lang) => {
     for (const f of ["DEPLOYED.json", "deploy-manifest.json"])
-      try { const c = JSON.parse(readFileSync(join(ctx.appDir, f), "utf8")).commit; if (c) return c; } catch {}
-    return "";
+      try {
+        const c = JSON.parse(readFileSync(join(ctx.appDir, f), "utf8")), at = new Date(c.at || c.written);
+        if (c.commit) return { commit: c.commit, day: isNaN(at) ? c.commit : at.toLocaleDateString(lang === "en" ? "en-GB" : "zh-CN", { dateStyle: "long" }) };
+      } catch {}
+    return { commit: "", day: "?" };
   };
 
   function save(changes, local, lang) {
@@ -117,13 +121,13 @@ export function createSettings(ctx) {
 
 <div class="card"${ctx.release ? ` id="update"` : ""}>
   <h2>更新</h2>
-  ${ctx.release ? t`<p class="note">现在是 <b>${esc(ctx.release)}</b>。更新只换程序,任务、字幕与设置都不动;新版起不来会自动换回旧版。</p>
+  ${ctx.release ? t`<p class="note">现在是 <b>${esc(plainVersion(ctx.release))}</b>。更新只换程序,任务、字幕与设置都不动;新版起不来会自动换回旧版。</p>
   <p class="note" id="updsay" role="status"></p><pre id="updnotes" hidden></pre><p class="note" id="updpage" hidden><a target="_blank" rel="noopener">在 GitHub 上看这一版</a></p>
   <div class="row" style="margin:0 0 10px"><button class="btn pri" type="button" id="updgo" hidden></button><button class="btn" type="button" id="updlook">查看有没有新版</button><button class="btn" type="button" id="updback" hidden></button></div>
   ${local ? "" : t`<p class="lock">🔒 只能在运行 Linecue 的电脑上更新或退回。</p>`}
   <label class="f"><span>自动查看新版<small>每天问一次 GitHub 有没有新版。不会自动安装。</small></span>
     <select name="updates">${opt("", cfg.updates === "off" ? "off" : "", word("每天"))}${opt("off", cfg.updates, word("关掉"))}</select></label>`
-  : t`<p class="note">版本 <code>${esc(version() || "?")}</code></p>`}
+  : t`<p class="note">版本 <b title="${esc(copied(lang).commit)}">${esc(copied(lang).day)}</b></p>`}
   <div class="f side"><span>yt-dlp ${esc(find("ytdlp"))}<small>从 YouTube 下载用的程序。下载失败时先更新它。</small><small id="ytdlpmsg" role="status"></small></span><button class="btn" type="button" id="ytdlp">更新 yt-dlp</button></div>
 </div>
 
@@ -209,36 +213,31 @@ const CLIENT = `(() => {
   });
   if ($("update")) {
     const say = (s, bad) => { $("updsay").textContent = s; $("updsay").style.color = bad ? "var(--err)" : ""; };
-    const mb = (n) => (n / 1048576).toFixed(1) + " MB", can = !document.querySelector("#update .lock");
-    const ask = (u, b) => fetch("/api/update" + u, b ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) } : { cache: "no-store" }).then((r) => r.json());
+    const can = !document.querySelector("#update .lock");
+    ${UPDATE_JS}
     let was = null, timer = null, left = 0;
     function show(s) {
       was = s;
-      const on = ["getting", "waiting", "swapping"].includes(s.phase), l = s.last;
-      if (s.phase === "getting") say("正在下载 " + (s.size ? mb(s.got) + " / " + mb(s.size) : "…"));
-      else if (s.phase === "waiting") say("等正在跑的任务结束后更换…");
-      else if (s.phase === "swapping") say("正在更换到 " + s.to + ",页面会自动回来…");
-      else if (s.phase === "ask") say("这些附加模块在 " + s.to + " 里会停用:" + s.off.join(", "), true);
-      else if (s.phase === "failed") say("没有更新成功,什么都没改:" + s.problem, true);
-      else if (l && l.state === "failed" && l.from === s.version) say(l.to + " 起不来,已换回 " + l.from + "。原因:" + l.why, true);
-      else if (s.newer) say("有新版 " + s.newer);
+      const on = updOn(s), said = updSays(s);
+      if (said) say(...said);
+      else if (s.newer) say("有新版 " + plainVersion(s.newer));
       else say(s.checked ? "已是最新版。上次查看:" + new Date(s.checked).toLocaleString() : "还没查看过。");
       $("updnotes").hidden = !s.notes; $("updnotes").textContent = s.notes;
       $("updpage").hidden = !s.page; if (s.page) $("updpage").firstElementChild.href = s.page;
-      $("updgo").hidden = !can || on || !(s.newer || s.phase === "ask"); $("updgo").textContent = s.phase === "ask" ? "仍要更新" : "更新到 " + s.newer;
-      $("updback").hidden = !can || on || !s.previous; $("updback").textContent = "退回 " + s.previous;
+      $("updgo").hidden = !can || on || !(s.newer || s.phase === "ask"); $("updgo").textContent = s.phase === "ask" ? "仍要更新" : "更新到 " + plainVersion(s.newer);
+      $("updback").hidden = !can || on || !s.previous; $("updback").textContent = "退回 " + plainVersion(s.previous);
       $("updlook").hidden = on;
       clearTimeout(timer); if (on) timer = setTimeout(look, 1000);
     }
     async function look() {
-      const s = await ask("").catch(() => null);
+      const s = await updAsk("").catch(() => null);
       if (s && s.ok) { if (was && s.version !== was.version || left && !s.phase) return location.reload(); return show(s); }
-      if (was && was.phase === "swapping" || left) { left++; if (left > 150) return say("服务没有回来。在运行 Linecue 的电脑上运行:yt-srt.bat logs", true); }
+      if (was && was.phase === "swapping" || left) { left++; if (left > 150) return say(UPD_LOST, true); }
       timer = setTimeout(look, 1500);
     }
     const act = (id, u, b) => $(id).addEventListener("click", async () => {
       $(id).disabled = true;
-      const s = await ask(u, b ? b() : {}).catch((e) => ({ ok: false, error: e.message }));
+      const s = await updAsk(u, b ? b() : {}).catch((e) => ({ ok: false, error: e.message }));
       $(id).disabled = false;
       if (s.ok) show(s); else say(s.error, true);
     });

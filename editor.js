@@ -1,7 +1,7 @@
 // Linecue subtitle editor: drop a video/audio + .srt in the browser, watch the subtitles play,
 // fix text and timing, export a new .srt (or save it back to a job as the current subtitle).
 // The media file never leaves the browser: it is played from a local object URL.
-import { T, parseSrt, textLang, lint, lintZh } from "./lowconf.js";
+import { T, parseSrt, textLang, lint, lintZh, withoutText } from "./subtitles.js";
 import { L, localize, langSwitch } from "./i18n.js";
 import { pageScript, pageShell } from "./webapp.js";
 import { esc, ESC_JS } from "./ui.js";
@@ -15,7 +15,7 @@ const SHARED = [
   "const pyRound0 = " + pyRound0.toString() + ";",
   "const W = " + W.toString() + ";",
   "const REPLY = " + REPLY.toString() + ";",
-  T.toString(), parseSrt.toString(), textLang.toString(), lint.toString(), lintZh.toString(),
+  T.toString(), parseSrt.toString(), textLang.toString(), lint.toString(), lintZh.toString(), withoutText.toString(),
 ].join("\n");
 
 // Client code. Plain string (String.raw): no backticks and no dollar-brace inside.
@@ -24,6 +24,7 @@ const $ = (id) => document.getElementById(id);
 const JOB = document.body.dataset.job || "";
 const RV = document.body.dataset.rv || "";
 let RVDATA = null;
+const SMALL = matchMedia("(max-width:860px)");      // one column, as on a phone (see the end of the css)
 const media = $("media");
 let subs = [];            // [{start,end,text}]
 let srtName = "", sel = -1, editing = -1, dirty = false, follow = true;
@@ -90,7 +91,7 @@ function updateEmpty() {
   $("drop").style.display = hasMedia && hasSubs ? "none" : "";
   $("needmedia").style.display = hasMedia ? "none" : "";
   $("needsrt").style.display = hasSubs ? "none" : "";
-  document.body.classList.toggle("ready", hasMedia || hasSubs);
+  document.body.classList.toggle("ready", hasMedia || hasSubs); document.body.classList.toggle("nomedia", !hasMedia);
 }
 document.addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("dragging"); });
 document.addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("dragging"); });
@@ -308,7 +309,7 @@ function renderReview() {
       (it.kind !== "info" ? '<button class="btn sm ok' + (it.status === "done" ? " on" : "") + '" data-a="d" data-n="' + idx + '" title="照现在的字(或所选候选)定下">✓ 采纳</button>' +
       '<button class="btn sm nt' + (it.status === "noted" ? " on" : "") + '" data-a="m" data-n="' + idx + '" title="不照现在的字,按备注改(写了备注就自动算)">✎ 备注</button>' +
       '<button class="btn sm' + (it.status === "skipped" ? " on" : "") + '" data-a="s" data-n="' + idx + '" title="不改">✕ 跳过</button>' : "") +
-      '<input class="mynote" data-n="' + idx + '" placeholder="' + (it.kind === "info" ? "备注(可不填)" : "备注:写了就算「备注」,按你写的改") + '" value="' + esc(it.myNote) + '"></div></div>';
+      '<input class="mynote" aria-label="备注" data-n="' + idx + '" placeholder="' + (it.kind === "info" ? "备注(可不填)" : "备注:写了就算「备注」,按你写的改") + '" value="' + esc(it.myNote) + '"></div></div>';
   }).join("") || '<div class="none">这个筛选下没有项目</div>';
 }
 function initReview(data, file) {
@@ -352,9 +353,9 @@ applySubOpen();
   sp.addEventListener("pointerup", () => { if (!drag) return; drag = false; document.body.classList.remove("resizing"); LS("rvh", String(Math.round(box.getBoundingClientRect().height))); });
   sp.addEventListener("dblclick", () => { document.body.style.removeProperty("--rvh"); LS("rvh", ""); });
 })();
-// Timing tools fold away (folded by default on review pages, open in the plain editor).
+// Timing tools fold away (folded by default on review pages and phones, open in the plain editor).
 const selKey = "selfold." + (RV ? "rv" : "ed");
-let selFold = LS(selKey) == null ? !!RV : LS(selKey) === "1";
+let selFold = LS(selKey) == null ? !!RV || SMALL.matches : LS(selKey) === "1";
 function applySelFold() { document.body.classList.toggle("selfold", selFold); $("seltog").textContent = selFold ? "调时间 / 拆分合并 ▸" : "收起调时间 ▴"; }
 $("seltog").addEventListener("click", () => { selFold = !selFold; LS(selKey, selFold ? "1" : "0"); applySelFold(); });
 applySelFold();
@@ -420,15 +421,16 @@ function rowHtml(e, i) {
   let text = esc(e.text).replace(/\n/g, "<br>");
   for (const m of lw) if (m.x) text = text.split(esc(m.x)).join('<mark>' + esc(m.x) + '</mark>');
   const body = editing === i
-    ? '<textarea id="ed" rows="2">' + esc(e.text) + '</textarea><div class="edh">Enter 换行 · Ctrl+Enter 或点外面保存 · Esc 取消' + (inZh ? " · 每行最多 26 字" : "") + '</div>'
+    ? '<textarea id="ed" rows="2">' + esc(e.text) + '</textarea><div class="edh"><span class="mouse">Enter 换行 · Ctrl+Enter 或点外面保存 · Esc 取消</span><span class="touch">点外面就保存</span>' + (inZh ? " · 每行最多 26 字" : "") + '</div>'
     : '<div class="tx">' + (text || '<span class="emptytx">(空)</span>') + '</div>';
+  const why = i === sel ? L.filter(r => r.sev !== "INFO").map(r => '<div>' + esc(withoutText(lintZh(r.msg), e.text)) + '</div>').join("") : "";
   const fl = flagsFor(i);
   const flag = fl.length ? '<span class="flag' + (fl.every(x => x.status || x.kind === "info") ? " ok" : "") + '" title="' + esc(fl.map(x => x.id + " " + x.q).join("\n")) + '">⚑ ' + esc(fl.map(x => x.id).join(" ")) + '</span>' : "";
   return '<div class="row' + (i === sel ? " sel" : "") + (sev ? " s" + sev : "") + (fl.length ? " flagged" : "") + '" data-i="' + i + '">' +
     '<div class="no">' + (i + 1) + flag + '</div>' +
     '<div class="tm"><span>' + clock(e.start, true) + '</span><span class="ar">→</span><span>' + clock(e.end, true) + '</span>' +
     '<span class="du' + (dur < 1.2 ? " short" : "") + '">' + dur.toFixed(1) + 's</span></div>' +
-    '<div class="bdy">' + body + '<div class="bds">' + badges + '</div></div></div>';
+    '<div class="bdy">' + body + '<div class="bds">' + badges + '</div>' + (why ? '<div class="why">' + why + '</div>' : "") + '</div></div>';
 }
 function renderList() {
   const list = $("list");
@@ -440,7 +442,7 @@ function renderList() {
 }
 function renderSel() {
   const e = subs[sel];
-  $("selbar").classList.toggle("off", !e);
+  $("selbar").classList.toggle("off", !e); document.body.classList.toggle("hassel", !!e);
   if (!e) { $("selinfo").textContent = "点选一条字幕来调整时间"; return; }
   $("selinfo").textContent = "#" + (sel + 1);
   $("ss").textContent = clock(e.start); $("se").textContent = clock(e.end);
@@ -464,7 +466,7 @@ function cueAt(ms) {
 function drawOverlay(force) {
   const ms = media.currentTime * 1000;
   const c = cueAt(ms);
-  $("clock").textContent = clock(ms) + (media.duration ? " / " + clock(media.duration * 1000) : "");
+  $("clock").textContent = clock(ms, SMALL.matches) + (media.duration ? " / " + clock(media.duration * 1000, SMALL.matches) : "");
   if (media.duration && !seeking) $("seek").value = Math.round(1000 * media.currentTime / media.duration);
   if (c === lastCue && !force) return;
   lastCue = c;
@@ -648,6 +650,7 @@ $("bss").onclick = () => setHere("s"); $("bse").onclick = () => setHere("e");
 $("sm").onclick = () => nudge("s", -100); $("sp").onclick = () => nudge("s", 100);
 $("em").onclick = () => nudge("e", -100); $("ep").onclick = () => nudge("e", 100);
 $("bsplit").onclick = splitSel; $("bmerge").onclick = mergeNext; $("bdel").onclick = delSel; $("bins").onclick = insertAfter;
+$("bedit").onclick = () => { if (subs[sel]) startEdit(sel); };
 $("bplay").onclick = () => { const e = subs[sel]; if (!e) return; seek(e.start); media.play(); stopAt = e.end / 1000; };
 $("bundo").onclick = undo; $("bredo").onclick = redo;
 $("bshift").onclick = shiftAll;
@@ -812,6 +815,7 @@ export function editorPage(job, opt = {}) {
   .emptytx{color:var(--faint)}
   textarea#ed{width:100%;background:var(--field);color:var(--fg);border:1px solid var(--acc);border-radius:6px;padding:6px 8px;font:inherit;font-size:15.5px;line-height:1.5;resize:none;overflow:hidden}
   .edh{font-size:11.5px;color:var(--faint);margin-top:3px}
+  .why{font-size:12.5px;color:var(--dim);margin-top:4px}
   .bds{display:flex;gap:6px;margin-top:3px;flex-wrap:wrap}
   .bd{font-size:11px;border-radius:10px;padding:1px 8px;cursor:help}
   .bd.e{color:var(--err);background:var(--errsoft)}.bd.w{color:var(--warn);background:var(--warnsoft)}.bd.l{color:var(--mark);background:var(--warnsoft)}
@@ -861,7 +865,9 @@ export function editorPage(job, opt = {}) {
   .keys{font-size:11.5px;color:var(--faint);padding:6px 12px;border-top:1px solid var(--line)}
   .keys kbd{font:11px var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--dim)}
   #drop{position:fixed;inset:64px 24px 24px;border:2px dashed var(--line2);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
-    background:color-mix(in srgb,var(--bg) 93%,transparent);z-index:5;text-align:center;padding:20px}
+    background:var(--bg);z-index:5;text-align:center;padding:20px}
+  body:not(.ready):not(.hasrv) .main{display:none}      /* nothing to show yet */
+  body:not(.ready):not(.hasrv) #drop{position:static;flex:1;margin:16px 24px 24px}
   body.ready #drop{inset:auto 24px 24px auto;width:auto;padding:12px 16px;border-radius:12px;background:var(--card2)}
   body.ready #drop .big,body.ready #drop .sub{display:none}
   #drop .big{font-size:20px;font-weight:700}
@@ -880,19 +886,29 @@ export function editorPage(job, opt = {}) {
     .stage{height:var(--sh);min-height:0;flex:none;position:sticky;top:0;z-index:4}
     .ctrl{position:sticky;top:var(--sh);z-index:4}
     body{--sh:30vh}
-    body.audioonly{--sh:84px}
+    body.audioonly{--sh:72px}
     body.audioonly #cue{bottom:auto;top:50%;transform:translate(-50%,-50%);font-size:15px}
     body.audioonly .stage::before{top:6px;left:10px;font-size:11px}
-    .top .files{width:100%;order:5;overflow:hidden}
+    .top{gap:8px;padding:10px 12px} .top h1{flex:1 0 100%} .top .btn{flex:1 1 auto}
+    .top .files{width:100%;order:5;overflow:hidden} #medianame,#bkeys{display:none} #savestate:empty{display:none}
     .top .files span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
     #cue{white-space:normal;font-size:17px}
-    .selbar .grp{gap:5px}
+    .ctrl{gap:6px;padding:6px 12px} #pp,#back2,#fwd2{width:44px;height:44px;padding:0} #clock{min-width:0;margin-left:auto;font-size:11.5px} .ctrl select{height:40px}
+    .seekbar{order:9;flex:1 0 100%;height:30px;margin:0}
+    /* the tools of the chosen subtitle stay at hand at the bottom, however far down the list it is */
+    .selbar{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:8px 12px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px #0008}
+    .selbar.off{display:none} body.hassel{padding-bottom:70px} body.hassel #toast{bottom:84px}
+    .selbar .hd{gap:8px} .selbar #sd{display:none} .selbar .grp{gap:6px} .selbar .btn.sm{padding:8px 10px}
+    .tbox{flex:1 0 100%;justify-content:space-between} .tbox .btn{min-width:48px;min-height:40px}
+    .shift .btn,.shift input{min-height:40px}
     .keys{display:none}
+    .phd,#rvhead{padding:12px} .lhead{gap:0 14px;padding:4px 12px} .lhead label{min-height:40px}
+    .chipf{padding:7px 13px;font-size:13px} .cand{padding:12px} .rva .btn.sm{flex:1 1 auto} .rva .mynote{flex:1 0 100%;min-height:44px}
     #list{overflow:visible}
     .row{grid-template-columns:28px 1fr}
     .flag{text-align:left}
     #rvbox{flex:none}
-    .right{padding:0;background:none}
+    .right{display:block;padding:0;background:none}      /* as tall as the list: the player can only stick inside its parent */
     .pnl{border-radius:0;border-left:0;border-right:0;overflow:visible}
     #rvlist{overflow:visible}
     #split{display:none}
@@ -900,6 +916,11 @@ export function editorPage(job, opt = {}) {
     .tm{grid-column:2;flex-direction:row;gap:6px}.tm .ar{display:inline}
     .bdy{grid-column:1 / -1}
     #drop{inset:120px 12px 12px}
+    body:not(.ready):not(.hasrv) #drop{min-height:60vh;margin:16px 12px}
+    body.ready #drop{inset:auto 12px 12px;flex-direction:row;justify-content:space-between;text-align:left}
+    body.ready.hassel #drop{display:none}
+    body.nomedia .stage,body.nomedia .ctrl{display:none} body.ready.nomedia{padding-bottom:110px} body.ready.nomedia #toast{bottom:100px}
+    #draft button,#clash button{min-height:40px;padding:6px 14px;margin-top:6px}
   }
 `, body: t`<div class="top">
   ${opt.standalone ? t`<span class="back" title="这个文件不连任何服务器:字幕、视频和审阅清单都只在这个浏览器里读,存档是下载新文件">离线版</span>` : ""}
@@ -918,10 +939,10 @@ export function editorPage(job, opt = {}) {
   <div class="left">
     <div class="stage"><video id="media" playsinline preload="metadata"></video><div id="cue" style="display:none"></div></div>
     <div class="ctrl">
-      <button class="btn" id="pp" title="空格">▶</button>
+      <button class="btn" id="pp" title="空格" aria-label="播放/暂停">▶</button>
       <button class="btn sm" id="back2" title="←">−2s</button>
       <button class="btn sm" id="fwd2" title="→">+2s</button>
-      <input type="range" id="seek" class="seekbar" min="0" max="1000" step="1" value="0">
+      <input type="range" id="seek" class="seekbar" aria-label="播放位置" min="0" max="1000" step="1" value="0">
       <span id="clock">0:00:00.000</span>
       <select id="rate" title="播放速度"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>
       <button class="btn sm" id="bkeys" title="快捷键">?</button>
@@ -929,6 +950,7 @@ export function editorPage(job, opt = {}) {
     <div class="selbar off" id="selbar">
       <div class="hd"><b id="selinfo"></b><span id="sd"></span>
         <button class="btn sm" id="bplay" title="R">▶ 播放这一条</button>
+        <button class="btn sm" id="bedit" title="Enter">✎ 改字</button>
         <button class="btn sm" id="seltog" style="margin-left:auto"></button></div>
       <div class="grp">
         <span class="tbox"><span class="l">开始</span><button class="btn" id="sm">−0.1</button><code id="ss">—</code><button class="btn" id="sp">+0.1</button><button class="btn" id="bss" title="[">设为当前</button></span>
@@ -942,7 +964,7 @@ export function editorPage(job, opt = {}) {
         <button class="btn sm" id="bundo" title="Ctrl+Z">↶ 撤销</button>
         <button class="btn sm" id="bredo" title="Ctrl+Y">↷ 重做</button>
       </div>
-      <div class="shift">全部字幕整体移动 <input id="offset" type="text" inputmode="decimal" placeholder="-0.5"> 秒 <button class="btn sm" id="bshift">应用</button></div>
+      <div class="shift"><label for="offset">全部字幕整体移动</label> <input id="offset" type="text" inputmode="decimal" placeholder="-0.5"> 秒 <button class="btn sm" id="bshift">应用</button></div>
     </div>
     <div class="keys"><kbd>空格</kbd> 播放/暂停 · <kbd>←</kbd><kbd>→</kbd> ±2 秒(Shift ±0.5) · <kbd>↑</kbd><kbd>↓</kbd> 上下条 · <kbd>Enter</kbd> 改字 · <kbd>[</kbd><kbd>]</kbd> 设开始/结束 · <kbd>R</kbd> 播这一条 · <kbd>S</kbd> 0.75× 慢放 · <span class="rvkeys"><kbd>N</kbd>/<kbd>Shift+N</kbd> 下/上一个待确认 · <kbd>P</kbd> 播放区间 · <kbd>1</kbd>–<kbd>9</kbd> 选候选 · </span><kbd>Ctrl+Z</kbd> 撤销 · <kbd>Ctrl+S</kbd> ${localize(job ? "存回任务" : "另存", lang)}</div>
   </div>
@@ -960,13 +982,13 @@ export function editorPage(job, opt = {}) {
   </div>
 </div>
 <div id="drop">
-  <div class="big">把视频(或音频)和 .srt 拖到这里</div>
+  <div class="big"><span class="mouse">把视频(或音频)和 .srt 拖到这里</span><span class="touch">打开视频(或音频)和 .srt</span></div>
   <div class="sub">视频只在你的浏览器里播放,不会上传。支持 mp4 / webm / mp3 / m4a / wav 等浏览器能播的格式。</div>
   <div class="need" id="needmedia">还没有视频/音频</div>
   <div class="need" id="needsrt">还没有字幕</div>
   <label class="btn pri pick">选择文件…<input type="file" id="pick2" multiple accept="video/*,audio/*,.srt,.txt,.json"></label>
 </div>
-<div id="toast"></div>
+<div id="toast" role="status"></div>
 ${script(lang, !!opt.standalone)}` });
 }
 const script = pageScript("editor", ESC_JS + "\n" + SHARED + "\n" + CLIENT);

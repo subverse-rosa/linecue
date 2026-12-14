@@ -59,7 +59,8 @@ For a copy from the `Linecue-<version>.zip` of a GitHub release (not the "Source
 itself). Once a day Linecue asks GitHub for the newest release, and says so on the main page when there is
 one; Settings can turn that off. It never installs by itself.
 
-**Updating**, on the PC that runs Linecue, goes like this:
+**Updating:** click *Update to …* on the main page or under *Updates* in Settings, on the PC that runs Linecue.
+Then:
 
 1. It downloads the zip and checks it against the SHA-256 GitHub publishes, then every file against the
    list in the release (`RELEASE.json`). Anything wrong: nothing is changed.
@@ -83,12 +84,12 @@ A copy from the source code is not updated this way: copy the new files over the
 | Bun (runs the server) | oven-sh/bun, latest release | `bin\bun.exe` | only if no `bun.exe` is found (in `bin\` or on PATH) |
 | yt-dlp | yt-dlp/yt-dlp, latest release | `bin\yt-dlp.exe` | |
 | ffmpeg + ffprobe | BtbN/FFmpeg-Builds, LGPL build | `bin\ffmpeg\` | only if they are not on PATH |
-| Whisper, GPU | ggml-org/whisper.cpp, CUDA 12 build | `bin\whisper-gpu\` | only with an NVIDIA graphics card (skip with `-Cpu`) |
+| Whisper, GPU | ggml-org/whisper.cpp, CUDA 12 build | `bin\whisper-gpu\` | only with an NVIDIA graphics card it can use: compute capability 5.0, 2 GB, driver 528 or newer (skip with `-Cpu`) |
 | Whisper, CPU | ggml-org/whisper.cpp | `bin\whisper-cpu\` | always (the fallback if the GPU build won't start) |
 | a model | huggingface.co/ggerganov/whisper.cpp | `models\ggml-<name>.bin` | if `models\` has none |
 
-`yt-srt.bat setup` asks which model (`large-v3` about 3.1 GB, the default with a GPU; `large-v3-turbo` 1.6 GB;
-`medium` 1.5 GB; `small` 0.5 GB, the default without a GPU) and how to sign in to YouTube
+`yt-srt.bat setup` asks which model (`large-v3` about 3.1 GB, the default with 6 GB of graphics memory; `large-v3-turbo` 1.6 GB,
+the default with 4 GB; `medium` 1.5 GB; `small` 0.5 GB, the default otherwise; `base` 0.15 GB, for old computers) and how to sign in to YouTube
 (Firefox, a `cookies.txt` file, or without signing in), and saves that choice in `config.json`.
 Answer ahead with `-Model <name>` and `-Login firefox|file|none`.
 
@@ -152,18 +153,22 @@ languages are told only when an entry is too long for two lines (84 letters; 36 
 and Korean) or shorter than 0.8 seconds.
 
 **Models.** Any `ggml-*.bin` in `models\` shows up in the form. With none named (the form's
-preselection, or an MCP call without `model`) Linecue uses the most accurate one installed:
+preselection, or an MCP call without `model`) Linecue uses the most accurate one installed that fits this PC:
 `large-v3`, then `large-v3-turbo`, `large-v2`, `medium`, `small`… `distil-*` models are faster
 at a small quality cost but have no DTW word timing. `*.en` models are English-only. To add one,
-run `yt-srt.bat setup -Model <name>`, or download it from Hugging Face into `models\`.
+open the setup page from Settings and press **Get another model**, run `yt-srt.bat setup -Model <name>`, or download it from Hugging Face into `models\`.
 
 **Graphics card.** The CUDA build of whisper-cli needs the CUDA 12 runtime DLLs (`cudart64_12.dll`,
 `cublas64_12.dll`, `cublasLt64_12.dll`) beside it or on PATH; `setup` warns if the download did
 not include them, and an NVIDIA driver recent enough for CUDA 12. The main page shows "Using the graphics card"
 when it is in use.
 
-If that build won't start, Linecue uses the processor instead and says so. `large-v3` then needs several GB
+If that build won't start, or finds no card it can use, Linecue uses the processor instead and says so. `large-v3` then needs several GB
 of free memory and fails when there is too little, so fix the cause or pick a smaller model.
+
+On the processor Whisper gets about one thread for each core (half the threads Windows shows, 4 to 16).
+Only NVIDIA cards are used: whisper.cpp publishes no Windows build for AMD or Intel graphics. With one you
+built yourself, set `whisperDir` and `"whisperGpu": true`.
 
 **The captions checkbox.** Off by default. When on, it first checks whether the video
 already has published or auto-generated captions and uses those, which takes about two

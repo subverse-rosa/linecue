@@ -12,6 +12,7 @@ const steps = [
   ["ui", ["tests/ui-test.mjs"]],
   ["rules", ["tests/subtitles-test.mjs"]],
   ["log", ["tests/log-test.mjs"]],
+  ["hardware", ["tests/hardware-test.mjs"]],
   ["modules", ["tests/modules-test.mjs"]],
   ["i18n", ["scripts/i18n-check.mjs"]],
   ["setup", ["tests/setup-test.mjs"]],

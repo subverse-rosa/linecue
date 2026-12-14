@@ -6,6 +6,7 @@ import { ESC_JS, esc } from "../ui.js";
 import { MAX_QUEUE } from "../limits.js";
 import { conf } from "./env.js";
 import { isPlaylist } from "./playlist.js";
+import { UPDATE_JS } from "./update-page.js";
 import { MEDIA_EXT } from "./uploads.js";
 import { ENGINE, bestModel, cookieLabel, defaultCookies, dtwPreset, models, whisperExe } from "./engine.js";
 
@@ -75,6 +76,7 @@ export function homePage(lang, local) {
   .chk label{margin:0;font-size:13px}
   .dtwnote{font-size:12px;color:var(--warn)}
   .chk input:disabled + label{opacity:.45}
+  #opts>summary{display:none}
   details.adv{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
   details.adv>summary{cursor:pointer;color:var(--dim);font-size:13px}
   details.adv>summary:hover{color:var(--fg)}
@@ -109,7 +111,7 @@ export function homePage(lang, local) {
   .sumln a{color:inherit;text-decoration:none}
   .sumln a:hover{color:var(--fg)}
   .sumln .n{color:var(--warn);font-weight:700}
-  .sumln .okc{color:var(--ok)}.sumln .wn{color:var(--warn)}
+  .sumln .okc{color:var(--ok)}
   .pgm{display:inline-flex;align-items:center;gap:6px}
   .pgm i{display:inline-block;width:60px;height:4px;background:var(--field);border-radius:3px;overflow:hidden}
   .pgm i b{display:block;height:100%;background:var(--ok)}
@@ -125,13 +127,13 @@ export function homePage(lang, local) {
   .menu .red{color:var(--err)}
   .empty{color:var(--dim);font-size:14px;text-align:center;padding:30px 0}
   .banner{border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:13.5px;background:var(--sel);border:1px solid var(--acc);color:var(--acc)}
-  .todo{display:flex;gap:10px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap} .banner .todo a{color:var(--onacc);text-decoration:none}
+  .todo{display:flex;gap:10px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap} .banner a.btn{color:var(--onacc);text-decoration:none} .todo+.todo{margin-top:8px}
   .empty .btn{margin-top:12px}
   .job .hint{color:var(--dim)}
   .fix{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px} .fix select{flex:1;min-width:180px;width:auto}
   .banner.warn{background:var(--warnbg);border-color:var(--warn);color:var(--warn)}
   .banner.bad{background:var(--errbg);border-color:var(--err);color:var(--err)}
-  .banner a{color:inherit} .banner ul+div{margin-top:6px}
+  .banner a:not(.btn){color:inherit} .banner ul+div{margin-top:6px}
   .banner ul{margin:4px 0 0;padding-left:18px}
   #inbox{padding:12px 14px}
   .ibh{display:flex;gap:10px;align-items:baseline;margin-bottom:6px}
@@ -149,6 +151,9 @@ export function homePage(lang, local) {
     body{padding:0 0 40px} .wrap{padding:16px 12px 0}
     .card{padding:14px}
     .urlrow{flex-direction:column}
+    #opts>summary{display:list-item;margin-top:6px;padding:11px 0 3px;font-size:14px;color:var(--fg);cursor:pointer} #optsnow{color:var(--dim);margin-left:6px}
+    details.adv>summary{padding:8px 0} .chk label{padding:8px 0}
+    .lnkbtn{min-height:40px}
     .go{padding:14px}
     .row>div{min-width:100%}
     .job{padding:12px}
@@ -162,20 +167,21 @@ export function homePage(lang, local) {
   <div class="brand"><h1>Linecue</h1><span>视频和录音 → 字幕</span></div>
   <div class="status">${engine}</div>
 </div>
-<div id="banner" class="banner" style="display:none"></div>
+<div id="banner" class="banner" style="display:none"${local ? " data-here" : ""}></div>
 
 <div class="card" id="new">
   <div class="urlrow">
-    <textarea id="url" rows="1" placeholder="贴上 YouTube 链接,可以一次贴多个,也可以贴播放清单…" aria-label="YouTube 链接" autocomplete="off" spellcheck="false" data-limit="${conf.get("keepJobs")}"></textarea>
+    <textarea id="url" rows="1" placeholder="贴上 YouTube 链接或播放清单…" aria-label="YouTube 链接" autocomplete="off" spellcheck="false" data-limit="${conf.get("keepJobs")}"></textarea>
     <button class="go" id="go">开始转写</button>
   </div>
-  <div class="drop"><label class="btn"><input type="file" id="pick" multiple accept="video/*,audio/*,${MEDIA_EXT.map((e) => "." + e).join()}"><span>选影音文件…</span></label><span>${local ? tp`或把文件拖到这一页,就在这台电脑上转写。` : tp`或把文件拖到这一页。文件会传到 <b>${pc}</b> 上转写。`}</span></div>
+  <div class="drop"><label class="btn"><input type="file" id="pick" multiple accept="video/*,audio/*,${MEDIA_EXT.map((e) => "." + e).join()}"><span>选影音文件…</span></label><span>${local ? tp`<span class="mouse">或把文件拖到这一页,就在这台电脑上转写。</span>` : tp`<span class="mouse">或把文件拖到这一页。</span><span>文件会传到 <b>${pc}</b> 上转写。</span>`}</span></div>
   <div id="pl" hidden></div>
   <div id="ups"></div>
   <div class="note" id="note"></div>
+  <details id="opts" open><summary>选项 <span id="optsnow"></span></summary>
   <div class="row">
-    <div><label>模型</label><select id="model" data-dtw="${esc(JSON.stringify(Object.fromEntries(ms.map((m) => [m, dtwPreset(m)]))))}">${opts || tp`<option value="">安装后可选</option>`}</select></div>
-    <div><label>语言</label><select id="lang">
+    <div><label for="model">模型</label><select id="model" data-dtw="${esc(JSON.stringify(Object.fromEntries(ms.map((m) => [m, dtwPreset(m)]))))}">${opts || tp`<option value="">安装后可选</option>`}</select></div>
+    <div><label for="lang">语言</label><select id="lang">
       <option value="auto" selected>自动识别</option>
       <option value="zh">中文</option>
       <option value="en">英文</option>
@@ -183,19 +189,20 @@ export function homePage(lang, local) {
       <option value="ja">日文</option>
       <option value="ko">韩文</option>
     </select></div>
-    <div><label>YouTube 登录来源</label><select id="cookies">${cookieOpts}</select></div>
+    <div><label for="cookies">YouTube 登录来源</label><select id="cookies">${cookieOpts}</select></div>
   </div>
   <div class="hint">登录来源用来通过 YouTube 的“确认你不是机器人”检查。选一个已登录 YouTube 的来源,第一项是推荐。这三项会记在这台设备上。</div>
   <div class="chk"><input type="checkbox" id="dtw"><label for="dtw">精确的逐字时间(较慢;拆开长字幕、重新对时间时更准)</label><span class="dtwnote" id="dtwnote"></span></div>
   <div class="chk"><input type="checkbox" id="captions"><label for="captions">视频有官方字幕时直接用(秒出,不跑 Whisper,也没有复查数据)</label></div>
+  </details>
   <details class="adv"><summary>进阶:把握度 / 校对后的字幕 / 常见错字表(可不填)</summary>
     <div class="row">
-      <div><label>实词:把握低于多少就列出(默认 0.50)</label><input type="text" id="tcin" inputmode="decimal" placeholder="0.50"></div>
-      <div><label>虚词(的、了、是…):把握低于多少就列出(默认 0.20)</label><input type="text" id="tfin" inputmode="decimal" placeholder="0.20"></div>
+      <div><label for="tcin">实词:把握低于多少就列出(默认 0.50)</label><input type="text" id="tcin" inputmode="decimal" placeholder="0.50"></div>
+      <div><label for="tfin">虚词(的、了、是…):把握低于多少就列出(默认 0.20)</label><input type="text" id="tfin" inputmode="decimal" placeholder="0.20"></div>
     </div>
     <div class="row">
-      <div><label>校对后的字幕 .srt(复查清单会用它的编号)</label><input type="file" id="curin" accept=".srt,.txt"></div>
-      <div><label>常见错字表 .txt(每行 错误=&gt;正确)</label><input type="file" id="ledin" accept=".txt"></div>
+      <div><label for="curin">校对后的字幕 .srt(复查清单会用它的编号)</label><input type="file" id="curin" accept=".srt,.txt"></div>
+      <div><label for="ledin">常见错字表 .txt(每行 错误=&gt;正确)</label><input type="file" id="ledin" accept=".txt"></div>
     </div>
     <div class="hint">只会新增到这个任务的文件夹里,不改动任何已有字幕。转写完成后也可以在复查页再补。</div>
   </details>
@@ -220,6 +227,12 @@ const store = { get(k){ try { return localStorage.getItem(k); } catch(e) { retur
   if (v && [...el.options].some(o => o.value === v)) el.value = v;
   el.addEventListener("change", () => store.set("ytsrt." + k, el.value));
 });
+
+// On a phone the choices fold away behind one line that says what they are.
+const small = matchMedia("(max-width:640px)"), fold = () => { $("opts").open = !small.matches; };
+small.addEventListener("change", fold); fold();
+function optsNow(){ $("optsnow").textContent = ["model","lang"].map(k => $(k).selectedOptions[0]).filter(Boolean).map(o => o.textContent).join(" · "); }
+["model","lang"].forEach(k => $(k).addEventListener("change", optsNow)); optsNow();
 
 // DTW: on by default for Chinese; unavailable for models without an alignment preset.
 let dtwTouched = false;
@@ -542,7 +555,7 @@ function askLogin(j){
     (at === "firefox" ? '<div class="hint">先在运行 Linecue 的电脑上打开 Firefox,登录 YouTube。没有 Firefox 就先装一个:Edge 和 Chrome 的登录,Windows 不让别的程序读。</div>' : "");
 }
 $("list").addEventListener("change", (e) => { if (e.target.dataset.login) { picked.set(e.target.dataset.login, e.target.value); paint(); } });
-const DO = { plall, plnone, pldrop, plread, next, stopWaiting, more: () => { allWaiting = !allWaiting; paint(); }, keep, unkeep, retry, relogin, del, cancel, menu: toggleMenu, log: toggleLog, clear: clearDone, noup };
+const DO = { plall, plnone, pldrop, plread, next, stopWaiting, more: () => { allWaiting = !allWaiting; paint(); }, keep, unkeep, retry, relogin, del, cancel, menu: toggleMenu, log: toggleLog, clear: clearDone, noup, update };
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-do]"), what = b && b.dataset.do, id = b && b.dataset.id;
   if (openMenu && what !== "menu" && !e.target.closest(".menu")) { openMenu = null; paint(); }
@@ -556,7 +569,7 @@ function sumLine(j){
   const parts = ['<a href="/report/' + j.id + '" target="_blank"><span class="n">' + m.low + '</span> 低把握词 · ' +
     (m.ledgerCount ? m.known + ' 常见错字 · ' : "") + m.gaps + ' 空隙</a>'];
   if (m.total) parts.push('<span class="pgm" title="复查进度"><i><b style="width:' + pct + '%"></b></i>' + m.done + '/' + m.total + '</span>');
-  parts.push(m.hasCur ? '<span class="okc">✓ 已对上校对后的字幕(' + m.curCount + ' 条)</span>' : '<span class="wn">还没有校对后的字幕</span>');
+  if (m.hasCur) parts.push('<span class="okc">✓ 已对上校对后的字幕(' + m.curCount + ' 条)</span>');
   return '<div class="sumln">' + parts.join("") + '</div>';
 }
 
@@ -669,8 +682,46 @@ ytsrtOn("jobs", (d) => {
   lastJobs = [...byId.values()];
   paint();
 });
-ytsrtOn("health", (health) => {
-  const news = health.update ? "<div>有新版 Linecue " + esc(health.update) + ' · <a href="/settings#update">到设置页更新</a></div>' : "";
+// ---- a new version: said here, and started here on the PC Linecue runs on (server/update.js)
+${UPDATE_JS}
+let health = null, upd = null, updText = "", updGone = 0;      // upd: what the server said last, once the button was used
+function newsLine(){
+  const v = health.update, on = upd && updOn(upd);
+  if (on || !v) return updText ? "<div>" + esc(updText) + "</div>" : "";
+  const here = "here" in $("banner").dataset;
+  return '<div class="todo"><span>有新版 Linecue ' + esc(plainVersion(v)) + ' · <a href="/settings#update">看看有什么新内容</a>' + (here ? "" : " · <span>在运行 Linecue 的电脑上更新。</span>") +
+    (updText ? "<br>" + esc(updText) : "") + '</span>' +
+    (here ? '<button class="btn pri" data-do="update">' + (upd && upd.phase === "ask" ? "仍要更新" : "更新到 " + esc(plainVersion(v))) + '</button>' : "") + '</div>';
+}
+function updSay(s){ updText = s; showHealth(); }
+async function update(){
+  if (sending) return updSay("等文件上传完再更新。");
+  document.querySelector('#banner [data-do="update"]').disabled = true;
+  const s = await updAsk("/install", { anyway: !!upd && upd.phase === "ask" }).catch(() => ({ error: "连不上服务器" }));
+  if (!s.ok) return updSay(s.error);
+  upd = s; updGone = 0; updStep();
+}
+function updStep(){
+  const said = updSays(upd);
+  updSay(said ? said[0] : "");
+  if (updOn(upd)) setTimeout(updLook, 1000);
+}
+async function updLook(){
+  const s = await updAsk("").catch(() => null);
+  if (!s || !s.ok) return ++updGone > 150 ? updSay(UPD_LOST) : setTimeout(updLook, 1500);
+  if (s.version === upd.version) {
+    if (updGone) { updGone = 0; dispatchEvent(new Event("online")); }       // it is back: the top bar need not wait to connect again
+    upd = s; return updStep();
+  }
+  // the new version answers: its page, unless something would be lost here
+  if ($("url").value.trim() || ups.length) { upd = s; return updSay("已更新到 " + plainVersion(s.version) + "。刷新页面就会用上。"); }
+  sessionStorage.setItem("ytsrt_updated", plainVersion(s.version)); location.reload();
+}
+if (sessionStorage.getItem("ytsrt_updated")) { updText = "✓ 已更新到 " + sessionStorage.getItem("ytsrt_updated"); sessionStorage.removeItem("ytsrt_updated"); }
+ytsrtOn("health", (h) => { health = h; showHealth(); });
+function showHealth(){
+  if (!health) return;
+  const news = newsLine();
   if (unready && !health.setup) { location.reload(); return; }       // now there are models to choose from
   if (unready !== !!health.setup) { unready = !!health.setup; ready(); paint(); }
   if (unready)
@@ -683,7 +734,7 @@ ytsrtOn("health", (health) => {
   }
   else if (news) banner(news, null, true);
   else banner(null);
-});
+}
 // what changes by itself: the seconds of a running job, and "3 minutes ago"
 setInterval(() => { if (!document.hidden) for (const e of document.querySelectorAll("[data-since]")) e.textContent = dur(+e.dataset.since); }, 1000);
 setInterval(() => { if (!document.hidden) paint(); }, 60000);

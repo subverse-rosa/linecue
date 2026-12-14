@@ -80,7 +80,7 @@ export function pageScript(name, source, { punct = false } = {}) {
 // receives it through ytsrtOn("jobs", fn) and ytsrtOn("health", fn).
 const BAR_CSS = `
   .ab{display:flex;align-items:center;gap:2px;padding:0 12px;height:42px;border-bottom:1px solid var(--line);background:var(--bar);
-    font:13px/1 var(--sans);overflow-x:auto;white-space:nowrap;flex:none}
+    font:13px/1 var(--sans);overflow-x:auto;scrollbar-width:none;white-space:nowrap;flex:none}
   .ab a,.ab button{color:var(--dim);text-decoration:none;padding:7px 10px;border-radius:7px;border:0;background:none;font:inherit;cursor:pointer}
   .ab a:hover,.ab button:hover{color:var(--fg);background:var(--card)}
   .ab a.on{color:var(--fg);background:var(--card2)}
@@ -92,6 +92,7 @@ const BAR_CSS = `
   html.ab-off .ab #ab-off{display:inline}
   .ab a.ab-lang{border:1px solid var(--line);padding:5px 8px;margin-left:4px}
   @media (max-width:480px){.ab{padding:0 6px;gap:0}.ab .ab-brand{font-size:0;gap:0;margin:0}.ab a,.ab button{padding:7px 8px}}   /* icon only */
+  @media (max-width:640px),(hover:none){.ab{height:50px}.ab a,.ab button{display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:44px;min-width:40px;padding:7px 6px}.ab a.ab-lang{min-height:36px}}
   @media print{.ab{display:none}}`;
 
 const BAR_JS = `(() => {
@@ -197,7 +198,7 @@ const BAR_JS = `(() => {
 })();`;
 const barScript = pageScript("bar", BAR_JS);
 
-const PAGES = [["jobs", "/", "任务"], ["editor", "/editor", "字幕编辑器"], ["settings", "/settings", "设置"], ["devices", "/devices", "设备"]];
+const PAGES = [["jobs", "/", "任务"], ["editor", "/editor", "编辑器"], ["settings", "/settings", "设置"], ["devices", "/devices", "设备"]];
 // active: "jobs" | "editor" | "settings" | "devices" | "" (a job's report or editor)
 export function appBar(lang, active = "") {
   const t = L(lang);

@@ -18,8 +18,18 @@ goes wrong, please [open an issue](https://github.com/subverse-rosa/linecue/issu
 ## What you need
 
 - Windows 10 or 11, 64-bit, with about 2 to 6 GB free.
-- An NVIDIA graphics card is optional, but makes a big difference. Without one, expect about 20 to 40
-  minutes for an hour of speech with the fast model.
+- Any ordinary PC works. Setup looks at yours and recommends a model that fits:
+
+| Your PC | What does the work | Recommended model |
+|---|---|---|
+| NVIDIA card, 6 GB or more | graphics card | most accurate (`large-v3`) |
+| NVIDIA card, 4 GB | graphics card | balanced (`large-v3-turbo`) |
+| NVIDIA card, 2 GB | graphics card | fast (`small`) |
+| AMD or Intel graphics, or no card | processor | fast (`small`): about 20 to 40 minutes for an hour of speech on a recent laptop, longer on an older PC |
+| less than 3 GB of memory | processor | smallest (`base`), with many more mistakes |
+
+  The NVIDIA card must be from about 2014 or later, with driver 528 or newer. Windows on ARM should work,
+  on the processor, but has not been tried yet.
 
 ## Install
 

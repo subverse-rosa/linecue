@@ -7,6 +7,7 @@ import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { L, localize } from "../i18n.js";
 import { writeAtomic } from "../files.js";
+import { advice, card, usableCard } from "./hardware.js";
 import { BIN, DATA, RUN_DIR, conf, serverLang, tm } from "./env.js";
 
 export const hasFf = (d) => !!d && existsSync(join(d, "ffmpeg.exe")) && existsSync(join(d, "ffprobe.exe"));
@@ -129,8 +130,6 @@ export function dtwPreset(model) {
   return map[m] || null;
 }
 
-export const hasNvidia = () => existsSync(join(process.env.SystemRoot || "C:\\Windows", "System32", "nvidia-smi.exe")) || !!Bun.which("nvidia-smi");
-
 // ---- dependency self-check (shown as a banner on the page) ----
 export const depsCache = new Map();
 export function depProblems(lang = serverLang()) {
@@ -140,11 +139,10 @@ export function depProblems(lang = serverLang()) {
   const out = conf.problems(lang);
   const w = whisperExe();
   if (!w) out.push({ sev: "bad", msg: t`找不到 Whisper(bin\\whisper-gpu 或 bin\\whisper-cpu 里要有 whisper-cli.exe),无法转写。到「设置」里的安装页下载。` });
-  else if (!w.gpu && hasNvidia()) out.push({ sev: "warn", msg: t`这台电脑有 NVIDIA 显卡,但 Whisper 只能用处理器,转写会很慢。到「设置」里的安装页下载显卡版。` });
+  else if (!w.gpu && usableCard()) out.push({ sev: "warn", msg: t`这台电脑有 NVIDIA 显卡,但 Whisper 只能用处理器,转写会很慢。到「设置」里的安装页下载显卡版。` });
   let ms = [];
   try { ms = models(); } catch {}
   if (!ms.length) out.push({ sev: "bad", msg: t`模型文件夹里没有模型(` + modelDir() + t`)。到「设置」里的安装页下载,或在 config.json 设 modelsDir。` });
-  else if (w && w.gpu && !ms.some((m) => m.includes("large-v3") && !m.includes("distil"))) out.push({ sev: "warn", msg: t`找不到 large-v3 模型(其他模型仍可用)。` });
   if (!hasFf(ffmpegDir())) out.push({ sev: "bad", msg: t`缺少 ffmpeg/ffprobe,下载的音频无法转换给 Whisper。` });
   if (!existsSync(YTDLP)) out.push({ sev: "bad", msg: t`bin\\ 里缺少 yt-dlp.exe。` });
   if (!jsRuntimeArgs().length) out.push({ sev: "warn", msg: t`缺少解 YouTube 验证用的程序(bun.exe 或 deno.exe),YouTube 下载多半会失败。` });
@@ -159,7 +157,7 @@ export function depProblems(lang = serverLang()) {
 export async function healthList(lang, supervised, oldWatchdog) {
   const t = L(lang), out = conf.problems(lang).map((p) => ({ sev: p.sev, label: t`设置`, detail: p.msg }));
   const w = whisperExe();
-  out.push(w ? { key: "whisper", sev: w.gpu || !hasNvidia() ? "ok" : "warn", label: "Whisper", detail: w.gpu ? t`显卡加速` : t`没有用显卡(较慢)` }
+  out.push(w ? { key: "whisper", sev: w.gpu || !usableCard() ? "ok" : "warn", label: "Whisper", detail: w.gpu ? t`显卡加速` : t`没有用显卡(较慢)` + (card()?.why === "driver" ? t`。NVIDIA 驱动太旧:更新驱动后,到安装页下载显卡版` : "") }
              : { sev: "bad", label: "Whisper", detail: t`找不到` });
   let ms = [];
   try { ms = models(); } catch {}
@@ -177,9 +175,11 @@ export async function healthList(lang, supervised, oldWatchdog) {
   return out;
 }
 
-// The default when none is named: the most accurate one installed (distil-* last).
+// The default when none is named: the most accurate one installed that fits this PC (distil-* last).
 const MODEL_PREFERENCE = ["large-v3", "large-v3-turbo", "large-v2", "large-v1", "large", "medium", "medium.en", "small", "small.en", "base", "base.en", "tiny", "tiny.en"];
-export function bestModel(ms = models()) {
+export function bestModel(all = models()) {
+  const tight = all.length > 1 ? advice(!!whisperExe()?.gpu).tight : [], fits = all.filter((m) => !tight.some((x) => m === `ggml-${x}.bin`));
+  const ms = fits.length ? fits : all;
   for (const p of MODEL_PREFERENCE) { const hit = ms.find((m) => m === `ggml-${p}.bin`); if (hit) return hit; }
   return ms.find((m) => !m.includes("distil")) || ms[0];
 }

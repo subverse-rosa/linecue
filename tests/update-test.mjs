@@ -47,6 +47,10 @@ change("yt-srt-server.js", (s) => s + "\nthrow new Error('this one is broken');\
 release("1.2.0");
 writeFileSync(join(tree, "yt-srt-server.js"), good);
 release("1.3.0");
+writeFileSync(join(tree, "yt-srt-server.js"), good + "\nthrow new Error('this one is broken');\n");
+release("1.4.0");
+writeFileSync(join(tree, "yt-srt-server.js"), good);
+release("1.5.0");
 
 // ---- the install
 const unpack = (zip, to) => { mkdirSync(to, { recursive: true }); return Bun.spawnSync([join(WIN, "System32", "tar.exe"), "-x", "-f", zip, "--strip-components", "1"], { cwd: to }).exitCode === 0; };
@@ -77,6 +81,12 @@ const stopAll = async () => {
 };
 
 async function pages() {
+  // someone's own window that happens to name the folder: no start, stop or update may close it
+  const other = Bun.spawn(["powershell.exe", "-NoProfile", "-Command", `Start-Sleep 900 # ${APP}\\notes.txt`], { env, stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+  try { await updates(); ok("another program that names the folder is left alone", other.exitCode === null && !other.killed); }
+  finally { other.kill(); }
+}
+async function updates() {
   ok("starts", (await ps("start")).code === 0 && await until(async () => await version() === "1.0.0"));
   let s = await post("/api/update/check");
   ok("newest already", s.ok && s.newer === "" && s.version === "1.0.0", JSON.stringify(s));
@@ -118,6 +128,7 @@ async function pages() {
   await post("/api/update/install");
   ok("one that does not start: back by itself", await until(async () => swapped().state === "failed" && swapped().to === "1.2.0" && await version() === "1.0.0"), JSON.stringify(swapped()));
   ok("and says why", /broken/.test(swapped().why) && (await state()).last.to === "1.2.0", JSON.stringify(swapped()));
+  ok("stop and start", (await ps("stop")).code === 0 && !(await version()) && (await ps("start")).code === 0 && await until(async () => await version() === "1.0.0"));
   ok("no trace of it", read("README.md") === own && !existsSync(join(APP, "extra", "third.txt")) && read("yt-srt-server.js") === good);
 }
 
@@ -146,10 +157,52 @@ async function commands() {
   ok("cut off: the old one is put back", r.code === 0 && r.out.includes(`"url":`) && await version() === "1.0.0" && read("README.md") === own && !existsSync(join(APP, "extra", "new.txt")), r.out);
   ok("and it is noted", swapped().state === "failed" && /cut off/.test(swapped().why));
 
+  await button();
+
   // a source folder, or a copy `deploy` filled
   writeFileSync(join(APP, "DEPLOYED.json"), "{}");
   r = await ps("update");
   ok("not from a release: says so", r.code === 1 && /did not come from/.test(r.out), r.out);
+}
+
+// The button on the main page, in Edge.
+async function button() {
+  const far = await (await get("/?later", { host: "pc.tail1234.ts.net", "tailscale-user-login": "me@example.com" })).text(), near = await (await get("/?later")).text();
+  ok("main page: the button is for this PC only", / data-here/.test(near) && far.includes('id="banner"') && !/ data-here/.test(far));
+  const exe = [process.env.EDGE, "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe"].find((f) => f && existsSync(f));
+  if (!exe) return console.log("(the button is not pressed: Edge not found; set EDGE to a Chromium browser)");
+  const at = 9800 + Math.floor(Math.random() * 150);
+  const edge = Bun.spawn([exe, "--headless=new", "--remote-debugging-port=" + at, "--user-data-dir=" + join(T, "edge"), "--no-first-run", "--disable-extensions", "--disable-background-networking", "--disable-sync", "about:blank"], { stdout: "ignore", stderr: "ignore" });
+  let ws;
+  try {
+    const tab = await until(async () => { try { return (await (await fetch(`http://127.0.0.1:${at}/json`)).json()).find((t) => t.type === "page"); } catch { return null; } }, 20000);
+    ws = new WebSocket(tab.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
+    let n = 0; const waiting = new Map();
+    ws.onmessage = (m) => { const d = JSON.parse(m.data); waiting.get(d.id)?.(d.result); waiting.delete(d.id); };
+    const call = (method, params = {}) => new Promise((r) => { const i = ++n; waiting.set(i, r); setTimeout(() => r(null), 5000).unref(); ws.send(JSON.stringify({ id: i, method, params })); });
+    const js = async (expression) => (await call("Runtime.evaluate", { expression, returnByValue: true }))?.result?.value;
+    const shot = async (name) => { if (process.env.SHOTS) writeFileSync(join(process.env.SHOTS, name + ".png"), Buffer.from((await call("Page.captureScreenshot"))?.data || "", "base64")); };
+    // in front, as for someone who waits for it: a page in the background lets go of its connection
+    const says = async () => { await call("Page.bringToFront"); return js("document.getElementById('banner').innerText"); }, press = () => js(`(() => { const b = document.querySelector('#banner [data-do="update"]'); b.click(); return b.textContent; })()`);
+    const shown = (what, ms) => until(async () => { const t = await says(); return t?.includes(what) && t; }, ms);
+
+    await offer("1.4.0");
+    await call("Network.setCookie", { name: "ytsrt_lang", value: "en", url: U });
+    await call("Page.navigate", { url: U + "/?later" });
+    ok("button: offered", !!(await shown("Update to 1.4", 15000)), await says()); await shot("offer");
+    await press();
+    ok("button: one that does not start is explained", !!(await shown("1.4 did not start, so this is again 1.0", 180000)), await says()); await shot("failed");
+    ok("button: and it is not offered again", !!(await until(async () => !(await says()).includes("Update to"), 5000)), await says());
+
+    await offer("1.5.0"); wrong = true;
+    await shown("Update to 1.5", 15000); await press();
+    ok("button: a bad download is explained, and can be tried again", !!(await until(async () => { const t = await says(); return t?.includes("nothing was changed") && t.includes("Update to 1.5"); }, 30000)), await says()); await shot("bad");
+    wrong = false;
+    await press();
+    ok("button: updates, and the page is the new version's", !!(await shown("✓ Updated to 1.5", 180000)) && await version() === "1.5.0", await says()); await shot("done");
+    ok("button: said once", await js("sessionStorage.getItem('ytsrt_updated')") === null);
+    await call("Browser.close");
+  } finally { try { ws?.close(); } catch {} edge.kill(); await Promise.race([edge.exited, sleep(3000)]); }
 }
 
 try { await pages(); await commands(); }

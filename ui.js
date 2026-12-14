@@ -13,14 +13,14 @@ export const COLORS = {
   field: "#111318",      // inputs, code, progress tracks
   line: "#2a2f39",       // borders
   line2: "#3a4150",      // stronger borders, drag handles
-  fg: "#e8eaee", dim: "#8d95a5", faint: "#5f6776",       // text, secondary, least important
+  fg: "#e8eaee", dim: "#9aa2b1", faint: "#838b9a",       // text, secondary, least important (all readable: 4.5:1 or more)
   acc: "#6ea8fe", acc2: "#4b8cf5", acchi: "#82b5ff",     // accent, darker, lighter (hover)
   onacc: "#0b1220",      // text on the accent colour
   sel: "#1a2333",        // the selected or current row
   ok: "#5bd18b", warn: "#e0b341", err: "#f2777a",
   hot: "#ffb38a",        // "needs your decision" (review, inbox)
   mark: "#ffd77a",       // text of a marked word
-  oksoft: "#5bd18b1a", warnsoft: "#e0b3411a", errsoft: "#f2777a1a", accsoft: "#6ea8fe1a", dimsoft: "#8d95a51a",   // tag backgrounds
+  oksoft: "#5bd18b1a", warnsoft: "#e0b3411a", errsoft: "#f2777a1a", accsoft: "#6ea8fe1a", dimsoft: "#9aa2b11a",   // tag backgrounds
   marksoft: "#e0b34133", hotsoft: "#ffb38a33",            // background of a marked word; ring of the current question
   okline: "#2f5d43", warnline: "#5d4c22", errline: "#6a3234",   // quiet borders in those colours
   warnbg: "#2a2418", errbg: "#2a1c1e",                    // banners
@@ -47,7 +47,14 @@ export const BASE_CSS = `
   #toast{display:none;position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--head);border:1px solid var(--line2);padding:9px 16px;border-radius:8px;font-size:13px;z-index:20}
   #toast.bad{border-color:var(--err);color:var(--err)}
   :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .touch{display:none}                                     /* words for a finger, or for a mouse */
+  @media (hover:none){ .touch{display:inline} .mouse{display:none} }
   @media (max-width:640px){ .wrap{padding:16px 12px 0} .btn{padding:10px 14px} }
+  @media (max-width:640px),(hover:none){                    /* room for a finger */
+    .btn{min-height:44px} .btn.sm{min-height:40px;padding:8px 12px}
+    input[type=checkbox],input[type=radio]{width:20px !important;height:20px !important;flex:none}
+    input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea{font-size:16px !important}   /* an iPhone zooms the page in on anything smaller */
+  }
 `;
 
 export function esc(s) {

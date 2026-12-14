@@ -24,7 +24,7 @@ export const FORM_CSS = `
   code{font-family:var(--mono);font-size:12.5px;background:var(--field);border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
   .savebar{position:sticky;bottom:12px;z-index:5;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--head);border:1px solid var(--line2);border-radius:12px;padding:10px 14px}
   #msg{flex:1;min-width:180px;font-size:13.5px} #msg.ok{color:var(--ok)} #msg.wait{color:var(--warn)} #msg.err{color:var(--err)}
-  @media (max-width:640px){ .f:not(.side){grid-template-columns:1fr} }
+  @media (max-width:640px){ .f:not(.side){grid-template-columns:1fr} details > summary{padding:11px 0;margin:-11px 0} details[open] > summary{margin-bottom:0} .f input,.f select{min-height:44px} .f input[type=checkbox]{min-height:0} }
 `;
 
 // opt: one choice of a <select>; num: the attributes of a number field; env: a note when an

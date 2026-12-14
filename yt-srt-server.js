@@ -7,8 +7,7 @@
 //   mcp-tools.js  what MCP can do                          home.js      the main page
 //   routes.js     every address, and the checks before it  router.js    finds a route
 //   events.js     tells open pages what changed            modules.js   private modules
-//   legacy.js     old supervisors                          log.js       the log file
-//   uploads.js    files sent from a browser, in parts
+//   uploads.js    files sent from a browser, in parts      log.js       the log file
 //   setup.js      the first-run page: downloads what is missing
 //   update.js     new versions from GitHub releases   script.js   runs yt-srt.ps1
 //   watchdog.js   replaces a watchdog that runs an older yt-srt.ps1
@@ -29,7 +28,6 @@ import { busy, jobs, pumpQueue, requestRestart, restoreJobs, setRunner, stopProg
 import { runJob } from "./server/pipeline.js";
 import { mcpTools } from "./server/mcp-tools.js";
 import { MODULES, loadModules, modulesRow } from "./server/modules.js";
-import { killLegacySupervisors } from "./server/legacy.js";
 import { releaseVersion, watchUpdates } from "./server/update.js";
 import { sweepUploads } from "./server/uploads.js";
 import { createHandler } from "./server/routes.js";
@@ -51,19 +49,8 @@ process.on("unhandledRejection", (e) => crash("unexpected error in the backgroun
 setRunner(runJob);
 await loadModules();
 
-const legacy = killLegacySupervisors();
-if (legacy.killed.length) {
-  log.info(`cleanup: stopped ${legacy.killed.length} legacy supervisor(s) — pid ${legacy.killed.join(", ")}`);
-  // If one of them was our own parent we are now unsupervised. Step aside so the
-  // current watchdog's server can take the port — but only if one actually exists.
-  if (legacy.killed.includes(process.ppid) && legacy.others > 0) {
-    log.info("this server was started by one of them; exiting so the current watchdog takes over");
-    process.exit(0);
-  }
-}
-
 // Started by yt-srt.ps1's watchdog (which brings it back after a restart)?
-const SUPERVISED = process.env.YTSRT_SUPERVISED === "1" || legacy.others > 0;
+const SUPERVISED = process.env.YTSRT_SUPERVISED === "1";
 
 const settingsUi = createSettings({
   dataDir: DATA, appDir: HERE, conf, supervised: SUPERVISED, release: releaseVersion,

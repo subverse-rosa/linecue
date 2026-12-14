@@ -10,6 +10,7 @@
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { plainVersion } from "../server/update-page.js";
 
 // dir: the public files. -> { zip, files }
 export function pack(dir, { version, repo, out }) {
@@ -46,5 +47,5 @@ if (import.meta.main) {
   if (t.exitCode) { rmSync(zip); console.log("the zip does not work as it should; deleted"); process.exit(1); }
   console.log(`${zip}  (${files} files)`);
   console.log(`To publish, once public\\ is what ${repo} has on its main branch:`);
-  console.log(`  gh release create v${version} "${zip}" --repo ${repo} --title "Linecue ${version}" --notes-file <what is new.md>`);
+  console.log(`  gh release create v${version} "${zip}" --repo ${repo} --title "Linecue ${plainVersion(version)}" --notes-file <what is new.md>`);
 }

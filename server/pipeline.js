@@ -5,8 +5,9 @@ import { basename, extname, join } from "node:path";
 import { L } from "../i18n.js";
 import { T_CONTENT, T_FUNC, buildReport } from "../lowconf.js";
 import { writeAtomic } from "../files.js";
-import { JOBS_DIR } from "./env.js";
+import { JOBS_DIR, conf } from "./env.js";
 import { YTDLP, cookieArgs, dropCookies, dtwPreset, ffmpegDir, jsRuntimeArgs, modelDir, recommendedLogin, whisperCpuExe, whisperExe } from "./engine.js";
+import { threads } from "./hardware.js";
 import { changed, saveMeta } from "./jobs.js";
 import { log } from "./log.js";
 import { UPLOAD_ARGS } from "./uploads.js";
@@ -59,6 +60,12 @@ function say(job, line, level = "info") {
   if (!t) return;
   const gm = /Device \d+: (.+?), compute capability/.exec(t);
   if (gm) job.gpuName = gm[1];
+  // The graphics card version does not fail when it cannot use the card: it says so here and
+  // goes on with the processor.
+  if (job.gpu && /no GPU found|failed to initialize (CUDA|GPU)\S* backend/i.test(t)) {
+    job.gpu = false; job.engine = `Whisper (CPU) · ${job.model}`;
+    job.log.push("Whisper could not use the graphics card and goes on with the processor, which is slower. A newer graphics driver may help.");
+  }
 
   // Progress lines update in place instead of flooding the log.
   let isProgress = false;
@@ -120,9 +127,11 @@ export function diagnose(job, fallback, lang = "zh") {
   if (/Private video|members-only|age-restricted|unavailable/i.test(log))
     return t`这个视频不公开(私人、会员专属或地区限制),无法下载。`;
   if (/failed to allocate .*buffer|ggml_gallocr_reserve|ggml_backend_cpu_buffer_type_alloc/i.test(log))
-    return t`用处理器转写时内存不够。关掉一些程序,或换小一点的模型(distil-large-v3 约省一半)。正常应该用显卡,日志里写着为什么没有用上。`;
+    return t`用处理器转写时内存不够。关掉一些程序,或换小一点的模型(在「设置」里的安装页下载)。` + (/GPU build failed|could not use the graphics card/.test(log) ? t`正常应该用显卡,日志里写着为什么没有用上。` : "");
+  if (/exited with code (3221225501|-1073741795)/.test(log + fallback))
+    return t`这台电脑的处理器太旧,运行不了 Whisper。请在另一台电脑上运行 Linecue。`;
   if (/out of memory|CUDA error|cudaMalloc|cudaErrorMemoryAllocation/i.test(log))
-    return t`显卡内存不够。关掉其他占用显卡的程序后重试,或换小一点的模型。`;
+    return t`显卡内存不够。关掉其他占用显卡的程序后重试,或换小一点的模型(在「设置」里的安装页下载)。`;
   if (/exited with code (53|-?107374\d+)/.test(log) && /GPU build failed/.test(log))
     return t`用显卡的 Whisper 启动失败,通常是少了 NVIDIA 的 CUDA 运行库。在运行 Linecue 的电脑上运行 yt-srt.bat setup。`;
   return fallback;
@@ -300,10 +309,11 @@ export async function runJob(job) {
       } else say(job, `DTW requested but ${job.model} has no alignment preset — running without DTW.`);
     }
     // NOTE: -tr is deliberately absent. Source language only.
+    const cpuArgs = [...wArgs, "-t", String(threads(conf.get("maxConcurrent")))];
     job.whisperExe = w.exe; job.gpu = w.gpu;
     const tWhisper = Date.now();
     try {
-      await run(job, w.exe, wArgs, work);
+      await run(job, w.exe, w.gpu ? wArgs : cpuArgs, work);
     } catch (e) {
       if (job.cancelled) throw e;
       const cpu = w.gpu ? whisperCpuExe() : null;
@@ -313,7 +323,7 @@ export async function runJob(job) {
         job.engine = `Whisper (CPU) · ${job.model}`;
         job.whisperExe = cpu; job.gpu = false;
         job.progress = 0;
-        await run(job, cpu, wArgs, work);
+        await run(job, cpu, cpuArgs, work);
       } else throw e;
     }
     job.whisperSec = Math.round((Date.now() - tWhisper) / 1000);
